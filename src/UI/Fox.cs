@@ -140,7 +140,7 @@ partial class Fox {
   if(busy||recording)return;
   if(!ready&&providerOpen==null){Section("api");Status("Expanda um provedor para configurar a IA.");return;}
   try{
-   var c=new Config{agendaIds=cfg.agendaIds,defaultTime=cfg.defaultTime,reminders=cfg.reminders,hideDone=cfg.hideDone,addons=cfg.addons,connections=cfg.connections,catalogs=cfg.catalogs,disabledSkills=cfg.disabledSkills,mcpEndpoint=cfg.mcpEndpoint,computer=ReadComputer(),nativeTools=Get<CheckBox>("tools").IsChecked==true,mode=chosenMode,activity=cfg.activity,allowCreate=Get<CheckBox>("canCreate").IsChecked==true,allowComplete=Get<CheckBox>("canComplete").IsChecked==true,
+   var c=new Config{agendaIds=cfg.agendaIds,defaultTime=cfg.defaultTime,reminders=cfg.reminders,hideDone=cfg.hideDone,addons=cfg.addons,bubbleModule=cfg.bubbleModule,connections=cfg.connections,catalogs=cfg.catalogs,disabledSkills=cfg.disabledSkills,mcpEndpoint=cfg.mcpEndpoint,computer=ReadComputer(),nativeTools=Get<CheckBox>("tools").IsChecked==true,mode=chosenMode,activity=cfg.activity,allowCreate=Get<CheckBox>("canCreate").IsChecked==true,allowComplete=Get<CheckBox>("canComplete").IsChecked==true,
     saveHistory=Get<CheckBox>("keepChat").IsChecked==true,useMemory=Get<CheckBox>("remember").IsChecked==true,memory=T("memory").Text.Trim(),provider=Get<ComboBox>("provider").SelectedIndex,url=ProviderApi.ChatBase(T("url").Text),model=T("model").Text.Trim(),key=ProviderApi.CleanKey(Get<PasswordBox>("key").Password),auth=Get<ComboBox>("auth").SelectedIndex,route=ProviderApi.Route(T("route").Text),
     voice=T("voice").Text.Trim(),vkey=ProviderApi.CleanKey(Get<PasswordBox>("vkey").Password),stt=T("stt").Text.Trim(),style=T("style").Text,
     mic=Get<CheckBox>("mic").IsChecked==true,show=Get<CheckBox>("show").IsChecked==true,items=cfg.items};
@@ -411,7 +411,7 @@ partial class Fox {
    Message(display,true, false,local);Status(brief?"Consultando agenda…":local?"Verificando permissões…":"Pensando…");
    if(known==null&&!full&&cfg.show&&(voice||!Get<Border>("panel").IsVisible))Bubble("Pensando…",1200);else Visible("bubble",false);
    string answer=await Reply(s,known,true,action,arg);Message(answer,false,false,local);React(PetState.Reply);Status(WindowsAgenda.Error??logError??"Pronta");
-   if(!full&&cfg.show&&(voice||!Get<Border>("panel").IsVisible))Bubble(action!=null&&action.Id=="read"?"Arquivo disponível no chat.":answer,cfg.seconds*10);else Visible("bubble",false);
+   if(!full&&cfg.show&&(voice||!Get<Border>("panel").IsVisible))Bubble(action!=null&&action.Id=="read"?"Arquivo disponível no chat.":await ModuleCode.BubbleText(cfg,answer),cfg.seconds*10);else Visible("bubble",false);
   }catch(Exception e){React(PetState.Trouble);Status(e.Message);Bubble(e.Message,80);}
   finally{busy=false;Lock(recording);awake=tick+450;SyncStudio();if(agendaIdle!=null)agendaIdle();ReleaseChatWhenHidden();}
  }

@@ -333,6 +333,20 @@ partial class Fox {
   if(await a.Execute(c,"",false,false,d=>true,token)!="undefined:undefined:undefined")throw new Exception("host");
   a.code="function run(x){while(true){} }";
   try{await a.Execute(c,"",false,false,d=>true,token);throw new Exception("unlimited");}catch(Exception e){if(e.Message=="unlimited")throw;}
+  var mod=c.bubbleModule;
+  string upper="function run(text) { return text.toUpperCase(); }";
+  ModuleCode.Replace(mod,mod.code,upper);
+  if(await ModuleCode.BubbleText(c,"olá")!="olá")throw new Exception("pending");
+  mod.permission=2;
+  if(await ModuleCode.BubbleText(c,"olá")!="OLÁ")throw new Exception("format");
+  try{ModuleCode.Replace(mod,upper,"invalid");throw new Exception("invalid module");}catch(ArgumentException){}
+  if(mod.code!=upper||mod.previous!=ModuleCode.Original)throw new Exception("atomic");
+  ModuleCode.Replace(mod,upper,mod.previous);
+  if(mod.permission!=1||mod.code!=ModuleCode.Original)throw new Exception("restore");
+  mod.code="function run(t){throw Error();}";mod.permission=2;
+  if(await ModuleCode.BubbleText(c,"seguro")!="seguro")throw new Exception("fallback");
+  mod.permission=0;
+  try{ModuleCode.Replace(mod,mod.code,upper);throw new Exception("blocked");}catch(InvalidOperationException){}
   c.addons.Clear();
   if(a.Rule(c)!=0)throw new Exception("removed plugin");
  }
@@ -346,20 +360,25 @@ partial class Fox {
    ui.cfg.disabledSkills.Add("Revisar");
    if(!(await ui.Reply("/habilidade Revisar | ola")).StartsWith("Ação bloqueada"))throw new Exception("disabled");
    ui.cfg.disabledSkills.Clear();
-   var answer=Task.Run(()=>{
+   Func<string,string,string,Task> respond=(first,second,answerText)=>Task.Run(()=>{
     using(var client=listener.AcceptTcpClient())
     using(var stream=client.GetStream()){
      string head="";while(!head.EndsWith("\r\n\r\n")&&head.Length<8192)head+=(char)stream.ReadByte();
      int count=int.Parse(System.Text.RegularExpressions.Regex.Match(head,@"(?i)Content-Length:\s*(\d+)").Groups[1].Value);
      string request=Encoding.UTF8.GetString(new BinaryReader(stream).ReadBytes(count));
-     if(!request.Contains("Corrigir texto curto")||!request.Contains("ola"))throw new Exception("skill request");
-     var bytes=Encoding.UTF8.GetBytes("{\"choices\":[{\"message\":{\"content\":\"Olá!\"}}]}");
+     if(!request.Contains(first)||!request.Contains(second))throw new Exception("skill request");
+     var bytes=Encoding.UTF8.GetBytes("{\"choices\":[{\"message\":{\"content\":\""+answerText+"\"}}]}");
      var header=Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "+bytes.Length+"\r\n\r\n");
      stream.Write(header,0,header.Length);stream.Write(bytes,0,bytes.Length);
     }
    });
+   var answer=respond("Corrigir texto curto","ola","Olá!");
    if(await ui.Reply("/habilidade Revisar | ola")!="Olá!")throw new Exception("skill");
    await answer;
+   answer=respond("function run","Maiúsculas","function run(text){return text.toUpperCase();}");
+   var generated=await ui.GenerateModule(ModuleCode.Original,"Maiúsculas");
+   await answer;
+   if(await new Addon{code=generated}.RunScript("ação",System.Threading.CancellationToken.None)!="AÇÃO")throw new Exception("module generation");
    var plugin=Addon.Package(bundle);plugin.permission=2;
    ui.cfg.addons.Add(plugin);
    if(!ui.PlannerPrompt().Contains(plugin.id)||!ui.PlannerPrompt().Contains("Revisar"))throw new Exception("tool list");

@@ -1,7 +1,7 @@
 ﻿param([switch]$Publish,[switch]$RestoreExisting)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path $PSScriptRoot)
-$version='1.1.0'
+$version='1.2.0'
 $tag="v$version"
 if($Publish -and (git status --porcelain)){throw 'O diretório do Git deve estar limpo.'}
 & .\build.ps1

@@ -7,6 +7,7 @@ public class Profile {
  public static Profile From(Config c){return new Profile{provider=c.provider,auth=c.auth,url=c.url,key=c.key,model=c.model,route=c.route,models=c.models.ToList()};}
 }
 public class Config {
+ public Addon bubbleModule=new Addon{name="Texto do balão",code=ModuleCode.Original};
  public List<Addon> addons=new List<Addon>();
  public List<Profile> profiles=new List<Profile>();
  public Dictionary<string,string> skills=new Dictionary<string,string>();

@@ -124,3 +124,15 @@ Em Configurações → Extensões, instale uma opção e depois use o botão + n
 - **Habilidades** — Instale Revisão de texto ou importe um SKILL.md. Selecione a habilidade no chat e escreva o pedido. As instruções são texto, sem execução de scripts nem concessão de permissões.
 
 Para repetir o teste local, compile Tests.cs como PipaTeste.exe usando a função Build-Pipa em build.ps1 e execute tests/test_mcp.py em um ambiente Python com mcp==1.30.0 antes da remoção do executável de teste. A opção --mcp-learn do executável de teste consulta documentação pública e precisa de internet.
+
+## Alterar módulos com a Pipa
+
+Em **Configurações → Extensões → Plugins**, expanda **Pipa · Texto do balão** ou um plugin local e selecione **Modificar com a Pipa**. Use o modo Agir. Confira a permissão do módulo e de envio à IA.
+
+1. Descreva a mudança. Por exemplo, “Mostre só os 50 primeiros caracteres e acrescente reticências se o texto for maior”.
+2. Informe uma entrada fictícia e, se quiser comparar exatamente, o resultado esperado. **Gerar proposta** pede confirmação para enviar o pedido e o código atual ao provedor. Não inclua segredos no código ou no pedido.
+3. Revise o código e clique em **Testar proposta**. O teste executa JavaScript em processo local com limites de tempo e memória. Revise o resultado. Um exemplo bem-sucedido não garante todos os casos.
+4. **Aplicar código testado** salva a revisão. Plugins voltam à permissão Perguntar. No módulo da Fox, selecione **Ativar no balão** para usar o novo formato. O histórico mantém o texto original.
+5. **Restaurar versão anterior** recupera a última revisão. Só uma versão anterior é mantida.
+
+O módulo da Fox processa respostas de até 8.000 caracteres. Em caso de erro ou demora, o balão usa o texto original. O editor não altera o executável, as permissões do computador nem servidores MCP.

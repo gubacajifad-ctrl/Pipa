@@ -15,6 +15,7 @@ using Map=System.Collections.Generic.Dictionary<string,object>;
 
 public sealed class Addon {
  public string id=Guid.NewGuid().ToString("N").Substring(0,10),name="",description="",version="",endpoint="",schema="{}",code="",scope="search";
+ public string previous;
  public int permission=1;
  internal bool Remote {get{return !string.IsNullOrEmpty(endpoint);}}
  internal static string Clip(string text,int count){return text.Length<=count?text:text.Substring(0,count)+"…";}
@@ -38,7 +39,7 @@ public sealed class Addon {
    return 0;
   }catch(Exception){return 3;}
  }
- async Task<string> RunScript(string input,CancellationToken cancel){
+ internal async Task<string> RunScript(string input,CancellationToken cancel){
   var start=new ProcessStartInfo(typeof(Addon).Assembly.Location,"--plugin-worker"){CreateNoWindow=true,UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true};
   using(var proc=Process.Start(start)){
    try{
@@ -185,6 +186,7 @@ partial class Fox {
     if(remote&&scope.SelectedIndex<0&&access.SelectedIndex>0){Status("Selecione a categoria da ação.");return;}
     if(Change(()=>{a.permission=access.SelectedIndex;a.scope=remote&&scope.SelectedIndex>=0?DesktopTools.All[scope.SelectedIndex].Id:"";}))Go("extensions");
    }));
+   if(!remote)ModulePanel(body,a);
    var run=ActionLink("chat-circle","Usar no chat",()=>SelectAddon(a,null));
    run.IsEnabled=a.Rule(cfg)>0;body.Children.Add(run);
    if(!run.IsEnabled)body.Children.Add(Line("Para usar, selecione Agir e habilite as permissões necessárias."));
@@ -193,6 +195,7 @@ partial class Fox {
   panel.Children.Add(Divider());
  }
  void PluginPanel(StackPanel content){
+  BubblePanel(content);
   Installed(content,false);
   content.Children.Add(Line("Plugins locais"));
   content.Children.Add(Line("Instale pacotes JavaScript da Pipa para processar texto. Revise o código e a origem antes de aceitar."));

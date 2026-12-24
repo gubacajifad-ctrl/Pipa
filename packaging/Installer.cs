@@ -13,7 +13,7 @@ using System.Diagnostics;
 using System.Security.Principal;
 [assembly:AssemblyTitle("Pipa para Windows")]
 [assembly:AssemblyProduct("Pipa")]
-[assembly:AssemblyVersion("1.1.0.0")]
+[assembly:AssemblyVersion("1.2.0.0")]
 
 static class Installer {
  static readonly Assembly Self=Assembly.GetExecutingAssembly();
@@ -119,7 +119,7 @@ static class Installer {
    Directory.CreateDirectory(Path.Combine(root,"Dados"));
    Shortcut(menu,false,undo);if(shortcut)Shortcut(desktop,false,undo);
    using(var key=Registry.CurrentUser.CreateSubKey(registration)){
-    key.SetValue("DisplayName","Pipa");key.SetValue("DisplayVersion","1.1.0");
+    key.SetValue("DisplayName","Pipa");key.SetValue("DisplayVersion","1.2.0");
     key.SetValue("InstallLocation",root);key.SetValue("DisplayIcon",App);
     key.SetValue("UninstallString","\""+Remove+"\"");
    }
@@ -160,7 +160,7 @@ static class Installer {
     g.DrawString("Pipa",word,Brushes.White,45,305);
    }
   };
-  var title=new Label{Text="Pipa 1.1.0",Left=244,Top=24,Width=414,Height=48,Font=new Font("Segoe UI",18,FontStyle.Bold)};
+  var title=new Label{Text="Pipa 1.2.0",Left=244,Top=24,Width=414,Height=48,Font=new Font("Segoe UI",18,FontStyle.Bold)};
   var note=new Label{Text="Converse por voz ou texto, pesquise na internet e organize seus lembretes.\n\nA instalação vale só para você e não exige senha de administrador. Suas conversas e preferências serão mantidas.",Left=246,Top=86,Width=403,Height=141};
   var path=new Label{Text="Pasta de instalação\n"+root,Left=246,Top=233,Width=412,Height=61,Font=new Font("Segoe UI",9),ForeColor=Color.FromArgb(89,87,102),AutoEllipsis=true};
   var check=new CheckBox{Text="Criar atalho na Área de Trabalho",Checked=true,Left=246,Top=294,Width=410,Height=30};
