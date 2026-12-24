@@ -1,0 +1,23 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" ResizeMode="NoResize" Width="450" SizeToContent="Height" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="15" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" Title="Pipa • Fox">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Background" Value="#383348"/><Setter Property="Foreground" Value="White"/><Setter Property="Padding" Value="12,6"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+    <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger></ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  
+ </Window.Resources>
+ <StackPanel TextElement.Foreground="#F5F2FC">
+  <Canvas Name="pet" Height="138">
+  <Border Name="bubble" MaxWidth="300" VerticalAlignment="Top" Visibility="Collapsed" Background="White" CornerRadius="16" BorderBrush="#D6D4DC" BorderThickness="1" Padding="14,11" Margin="0,0,0,0">
+   <ScrollViewer MaxHeight="108" VerticalScrollBarVisibility="Auto"><TextBlock Name="speech" Foreground="Black" FontFamily="Segoe UI Variable Text, Segoe UI" FontWeight="Medium" TextWrapping="Wrap"/></ScrollViewer>
+  </Border>
+  <Path Name="tip" Visibility="Collapsed" IsHitTestVisible="False" Fill="White" Stroke="#D6D4DC" StrokeThickness="1" StrokeLineJoin="Round" Data="M 0,0 L 11,8 L 0,16"/>
+  <Viewbox Name="sprite" VerticalAlignment="Top" HorizontalAlignment="Left" Width="108" Height="75"><Canvas Name="fox" Width="192" Height="132" Background="Transparent" Cursor="Hand" ToolTip="Clique para falar • botão direito para o chat • dois cliques para tela cheia • arraste para mover"/></Viewbox>
+  </Canvas>
+  <Border Name="panel" Margin="3,5,3,4" Visibility="Collapsed" Background="#22222D" CornerRadius="18" Padding="14" BorderBrush="#4B425C" BorderThickness="2">
+  </Border>
+ </StackPanel>
+</Window>

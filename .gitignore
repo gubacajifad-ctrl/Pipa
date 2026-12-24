@@ -1,0 +1,9 @@
+*
+!/.gitignore
+!/*.cs
+!/*.xaml
+!/App.config
+!/build.ps1
+!/Pipa.ico
+!/README.md
+!/test_mcp.py
