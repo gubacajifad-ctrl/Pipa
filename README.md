@@ -1,5 +1,13 @@
 ﻿# Pipa para Windows
 
+[Baixar o instalador da Pipa para Windows x64](https://github.com/gubacajifad-ctrl/Pipa/releases/download/v1.0.0/Pipa-Setup-x64.exe)
+
+Feche a Pipa antes de atualizar. Abra o instalador e clique em **Instalar**. O instalador inclui o reconhecimento de voz local e oferece um atalho na Área de Trabalho. Destinado ao Windows 10 ou 11 x64 com .NET Framework 4.8. O executável não tem assinatura digital. A integridade do pacote foi conferida, mas o Windows cancelou a abertura no ambiente de teste e a instalação ainda não foi validada de ponta a ponta.
+
+Para recompilar o instalador, coloque o ZIP da versão 1.0.0 ao lado de `installer.ps1` e execute esse script no PowerShell.
+
+## Versão portátil
+
 Baixe o ZIP na [versão para Windows x64](https://github.com/gubacajifad-ctrl/Pipa/releases/latest), extraia todos os arquivos para uma pasta com permissão de escrita e abra **Pipa.exe**. Mantenha as DLLs e a pasta voz junto do programa. A pasta Dados é criada localmente. Configure seu próprio provedor em Configurações.
 
 Para compilar, extraia o pacote em `%LOCALAPPDATA%\Programs\Pipa`, feche o aplicativo e execute `.\build.ps1` no PowerShell na pasta do código. O script usa as bibliotecas do pacote, testa e atualiza a instalação local.
