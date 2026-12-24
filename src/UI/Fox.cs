@@ -603,7 +603,8 @@ partial class Fox {
   w.Show();w.UpdateLayout();w.Top=Math.Max(area.Top,Math.Min(w.Top,area.Bottom-w.ActualHeight));w.Activate();Get<ScrollViewer>("scroll").ScrollToEnd();
   T("input").Focus();awake=tick+450;
  }
- void Start(){
+ bool renderVerified;
+ void Start(bool check=false){
   using(var stream=typeof(Fox).Assembly.GetManifestResourceStream("Fox.xaml"))w=(Window)XamlReader.Load(stream);
   Directory.CreateDirectory(LocalStore.storage);
   string source=File.Exists(LocalStore.file)?LocalStore.file:LocalStore.legacy;
@@ -648,7 +649,7 @@ partial class Fox {
   };
   var pet=Get<Canvas>("pet");
   ((StackPanel)w.Content).Children.Remove(pet);
-  companion=new Window{WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.Transparent,Topmost=true,ShowInTaskbar=false,ShowActivated=false,Width=408,SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,Content=pet,Left=area.Right-408};
+  companion=new Window{Title="Pipa • Fox",WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.Transparent,Topmost=true,ShowInTaskbar=false,ShowActivated=false,Width=408,SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,Content=pet,Left=area.Right-408};
   PositionPet(companion,fox,area);
   // Keep small transparent surfaces off the hardware compositor.
   foreach(var window in new[]{w,companion}){
@@ -671,6 +672,24 @@ partial class Fox {
   w.Closed+=delegate{if(watchTimer!=null)watchTimer.Stop();if(watchRequest!=null)watchRequest.Cancel();};
   companion.PreviewKeyDown+=(o,e)=>{if(e.SystemKey==Key.F4){e.Handled=true;w.Close();}};
   w.Closed+=delegate{if(recording)Recorder.Close();};
+  if(check){
+   EventHandler rendered=null;
+   rendered=delegate{
+    companion.ContentRendered-=rendered;
+    w.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(delegate{
+     try{
+      if(!companion.IsVisible||!fox.IsVisible||fox.ActualWidth<=0||w.IsVisible)return;
+      ToggleChat();w.UpdateLayout();
+      if(!panel.IsVisible||!T("input").IsVisible)return;
+      ToggleChat();EnterStudio();studio.UpdateLayout();
+      renderVerified=full&&studio.IsVisible&&Draft.IsVisible;
+      LeaveStudio();
+     }catch(Exception e){Console.Error.WriteLine(e);}
+     finally{w.Close();}
+    }));
+   };
+   companion.ContentRendered+=rendered;
+  }
   new Application().Run(w);
  }
 }

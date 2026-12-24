@@ -1,0 +1,6 @@
+{
+  "name": "Maiúsculas",
+  "version": "1.0.0",
+  "description": "Converte o texto em letras maiúsculas localmente.",
+  "code": "function run(input) { return input.toUpperCase(); }"
+}

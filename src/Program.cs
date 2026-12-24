@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Threading;
 
@@ -12,9 +12,12 @@ partial class Fox {
    WindowsAgenda.Active=true;
    bool created;
    using(var mutex=new Mutex(true,WindowsAgenda.Single,out created)){
-    if(!created){if(args.Length==1&&args[0]=="--open-agenda"){using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,WindowsAgenda.Single+"Open"))signal.Set();return 0;}MessageBox.Show("A Pipa já está aberta. Use F11 na barra.","Pipa");return 0;}
+    if(!created){if(args.Length==1&&args[0]=="--open-agenda"){using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,WindowsAgenda.Single+"Open"))signal.Set();return 0;}MessageBox.Show("A Pipa já está aberta. Clique duas vezes na raposa para abrir a tela cheia.","Pipa");return 0;}
     if(args.Length==1&&args[0]=="--agenda-init")return WindowsAgenda.Command(args);
-    new Fox{openAgenda=args.Length==1&&args[0]=="--open-agenda"}.Start();
+    var ui=new Fox{openAgenda=args.Length==1&&args[0]=="--open-agenda"};
+    bool check=args.Length==1&&args[0]=="--check-ui";
+    ui.Start(check);
+    if(check&&!ui.renderVerified)return 4;
     return 0;
    }
   }catch(Exception e){MessageBox.Show(e.Message,"Pipa");return 1;}
