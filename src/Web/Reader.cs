@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text;
 using System.Collections.Generic;
 using System.Windows.Media;
@@ -11,8 +11,6 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Web.Script.Serialization;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.Wpf;
 
 internal sealed partial class Reader : IDisposable {
  readonly TextBox address=new TextBox{Padding=new Thickness(9,6,9,6),FontSize=14,Background=new SolidColorBrush(Color.FromRgb(49,49,52)),Foreground=Brushes.White,CaretBrush=Brushes.White,BorderThickness=new Thickness(0)};
@@ -30,7 +28,7 @@ internal sealed partial class Reader : IDisposable {
   if(navigate!=null)navigate(link);
  }
  internal void Activate(){if(window.WindowState==WindowState.Minimized)window.WindowState=WindowState.Normal;window.Activate();}
- internal int[] Processes(){return browser.CoreWebView2.Environment.GetProcessInfos().Select(p=>p.ProcessId).ToArray();}
+ internal int[] Processes(){return browser.Processes();}
  public void Dispose(){done=true;if(!closed.Task.IsCompleted)window.Close();}
  internal async Task Manual(ComputerSettings settings,string initial){
   Action go=()=>{
@@ -39,19 +37,17 @@ internal sealed partial class Reader : IDisposable {
     if(!q.Contains("://")&&q.IndexOf(' ')<0&&q.Contains("."))q="https://"+q;
     if(!q.Contains("://"))q=DesktopTools.SearchUrl(settings,q);
     if(!InformationLink(q))throw new Exception("Use uma página HTTPS pública.");
-    browser.CoreWebView2.Navigate(q);
+    browser.Command(3,q);
    }catch(Exception e){status.Text=e.Message;}
   };
-  Tool("←",()=>{if(browser.CanGoBack)browser.GoBack();});
-  Tool("→",()=>{if(browser.CanGoForward)browser.GoForward();});
-  Tool("↻",()=>browser.Reload());
+  Tool("←",()=>{browser.Command(4);});
+  Tool("→",()=>{browser.Command(5);});
+  Tool("↻",()=>browser.Command(6));
   Tool("Ir",go,Dock.Right);
   address.KeyDown+=(o,e)=>{if(e.Key==Key.Enter)go();};
   toolbar.Children.Add(address);toolbar.IsEnabled=false;
   await Start(true);toolbar.IsEnabled=true;
   status.Text="Pipa  /  Privado     •     Digite uma busca ou um endereço HTTPS";
-  browser.CoreWebView2.SourceChanged+=(o,e)=>address.Text=browser.Source.AbsoluteUri;
-  browser.CoreWebView2.NavigationCompleted+=(o,e)=>status.Text=e.IsSuccess?"Privado   •   "+browser.CoreWebView2.DocumentTitle:"Página indisponível ou bloqueada";
   navigate=link=>{address.Text=link;go();};
   address.Focus();if(initial!=""){address.Text=initial;go();}await closed.Task;
  }
@@ -69,7 +65,7 @@ internal sealed partial class Reader : IDisposable {
   destinations=links.Where(InformationLink).Distinct().Take(10).ToArray();
   PagesRead++;
   var labels=(object[])page["labels"];
-  return browser.Source.AbsoluteUri+"\n"+page["text"]+"\nLinks numerados:\n"+string.Join("\n",destinations.Select((u,i)=>(i+1)+" "+new Uri(u).Host+" "+labels[Array.IndexOf(links,u)]));
+  return browser.Source+"\n"+page["text"]+"\nLinks numerados:\n"+string.Join("\n",destinations.Select((u,i)=>(i+1)+" "+new Uri(u).Host+" "+labels[Array.IndexOf(links,u)]));
  }
  internal static bool PublicPage(string raw){
   Uri u;
@@ -97,7 +93,7 @@ internal sealed partial class Reader : IDisposable {
  }
  internal Action<string> Diagnostic {get;set;}
  internal int PagesRead {get; private set;}
- WebView2 browser;
+ BrowserSurface browser;
  readonly Window window=new Window{Width=990,Height=690,MinWidth=540,MinHeight=360,Title="Pipa  /  Navegador privado",Background=new SolidColorBrush(Color.FromRgb(26,26,28)),Foreground=Brushes.WhiteSmoke,WindowStartupLocation=WindowStartupLocation.CenterScreen};
  readonly TextBlock status=new TextBlock{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10),TextTrimming=TextTrimming.CharacterEllipsis};
  bool done;
@@ -115,60 +111,29 @@ internal sealed partial class Reader : IDisposable {
  async Task<string> Visit(string url){
   var token=cancel.Token;token.ThrowIfCancellationRequested();
   var completion=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-  EventHandler<CoreWebView2NavigationCompletedEventArgs> completed=(o,e)=>completion.TrySetResult(e.IsSuccess);
-  var session=browser.CoreWebView2;
-  session.NavigationCompleted+=completed;
+  browser.Navigation=completion;
   try{
-   browser.CoreWebView2.Navigate(url);
-   if(await Task.WhenAny(completion.Task,Task.Delay(18000,token))!=completion.Task||!await completion.Task)throw new Exception("A página não carregou a tempo.");
+   if(!browser.Command(3,url)||await Task.WhenAny(completion.Task,Task.Delay(18000,token))!=completion.Task||!await completion.Task)throw new Exception("A página não carregou a tempo.");
    await Task.Delay(url.Contains("/search?")?1000:400,token);
-   var page=await browser.ExecuteScriptAsync(@"(()=>{
-    const main=document.querySelector('#b_results,#search,[data-testid=""mainline""]')||document.querySelector('main,article')||document.body;
-    let a=document.querySelectorAll('#b_results li.b_algo h2 a,#search a:has(h3),a.result__a,a[data-testid=""result-title-a""]');
-    if(!a.length)a=document.querySelectorAll('h2 a,h3 a,article a');
-    if(!a.length)a=main.querySelectorAll('a[href]');
-    const links=[],labels=[];
-    for(const el of a){if(links.length>=18)break;const t=(el.textContent||'').trim();if(!t||typeof el.href!=='string'||el.href.length>1500)continue;links.push(el.href);labels.push(t.slice(0,90));}
-    return {text:(main.innerText||'').slice(0,4500),links,labels};
-   })()");
-   return page;
-  }finally{if(!token.IsCancellationRequested)session.NavigationCompleted-=completed;}
+   var read=browser.Observe();
+   if(await Task.WhenAny(read,Task.Delay(10000,token))!=read)throw new Exception("A página não respondeu.");
+   return await read;
+  }finally{browser.Navigation=null;}
  }
  async Task Start(bool manual){
-  browser=new WebView2();
+  browser=new BrowserSurface(manual,Path.Combine(LocalStore.storage,"Web"));
+  browser.Changed=(kind,data)=>{
+   if(kind==3)status.Text="Lendo   •   "+new Uri(data).Host;
+   if(manual&&kind==4)address.Text=data;
+   if(manual&&kind==5)status.Text="Privado   •   "+data;
+   if(kind==6)status.Text="Página indisponível ou bloqueada";
+  };
   ((DockPanel)window.Content).Children.Add(browser);
-  browser.CreationProperties=new CoreWebView2CreationProperties{UserDataFolder=Path.Combine(LocalStore.storage,"Web"),IsInPrivateModeEnabled=true};
   window.Show();status.Text="Iniciando navegador privado…";
-   await browser.EnsureCoreWebView2Async();
-   cancel.Token.ThrowIfCancellationRequested();
-   var core=browser.CoreWebView2;
-   core.Settings.AreDevToolsEnabled=false;core.Settings.AreHostObjectsAllowed=false;
-   core.Settings.IsWebMessageEnabled=false;core.Settings.IsPasswordAutosaveEnabled=false;
-   core.Settings.IsGeneralAutofillEnabled=false;core.Settings.AreDefaultScriptDialogsEnabled=false;
-   core.Settings.AreDefaultContextMenusEnabled=false;core.Settings.AreBrowserAcceleratorKeysEnabled=false;
-   browser.IsHitTestVisible=manual;browser.Focusable=manual;
-   core.IsMuted=true;
-   try{core.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Low;}catch(NotImplementedException){}
-   window.StateChanged+=async delegate{
-    if(window.WindowState==WindowState.Minimized){
-     browser.Visibility=Visibility.Hidden;
-     try{await core.TrySuspendAsync();}catch(Exception){}
-    }else if(window.IsVisible){
-     browser.Visibility=Visibility.Visible;
-     if(core.IsSuspended)core.Resume();
-    }
-   };
-   core.Settings.IsStatusBarEnabled=false;
-   core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
-   core.WebResourceRequested+=(o,e)=>{
-    var kind=e.ResourceContext;
-    if(kind==CoreWebView2WebResourceContext.Media||kind==CoreWebView2WebResourceContext.Font||(!manual&&kind==CoreWebView2WebResourceContext.Image)||(e.Request.Method!="GET"&&e.Request.Method!="HEAD")||!PublicPage(e.Request.Uri))
-     e.Response=core.Environment.CreateWebResourceResponse(null,403,"Blocked","");
-   };
-   core.NewWindowRequested+=(o,e)=>e.Handled=true;
-   core.PermissionRequested+=(o,e)=>e.State=CoreWebView2PermissionState.Deny;
-   core.DownloadStarting+=(o,e)=>e.Cancel=true;
-   core.NavigationStarting+=(o,e)=>{if(!InformationLink(e.Uri))e.Cancel=true;else status.Text="Lendo   •   "+new Uri(e.Uri).Host;};
+  var ready=browser.Ready.Task;
+  if(await Task.WhenAny(ready,Task.Delay(20000,cancel.Token))!=ready||!await ready)throw new Exception("Não foi possível iniciar o WebView2.");
+  cancel.Token.ThrowIfCancellationRequested();
+  window.StateChanged+=delegate{browser.Command(window.WindowState==WindowState.Minimized?8:9);};
  }
  internal async Task<string> Run(string query,ComputerSettings c,Func<string,bool> approve){
   try{

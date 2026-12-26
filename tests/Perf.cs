@@ -7,6 +7,8 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using System.Globalization;
 partial class Fox {
+ [System.Runtime.InteropServices.DllImport("user32.dll")]
+ static extern IntPtr SendMessage(IntPtr hwnd,uint msg,IntPtr w,IntPtr l);
  [STAThread] static int Main(string[] args){
   LocalStore.file=System.IO.Path.Combine(LocalStore.storage,"benchmark.dat");
   System.IO.Directory.CreateDirectory(LocalStore.storage);
@@ -46,19 +48,18 @@ partial class Fox {
     }
     if(Array.IndexOf(args,"--check")>=0){
      if(fox.animationTimer.IsEnabled)throw new Exception("Idle timer still running");
-     if(fox.panelRoot!=null||fox.companion.ActualWidth!=108)throw new Exception("Idle layout");
-     var sprite=fox.Get<Viewbox>("sprite");
-     var pos=sprite.PointToScreen(new Point());
+     if(fox.panelRoot!=null||fox.speechWindow.IsVisible||!fox.companion.Drawn)throw new Exception("Idle layout");
+     var pos=fox.companion.Position;
      fox.awake=fox.tick+450;
      await Task.Delay(500);
      if(fox.rise==0)throw new Exception("Delayed wake");
      fox.Bubble("Teste de posição",10);
      await Task.Delay(350);
      var b=fox.Get<Border>("bubble");
-     var gap=Canvas.GetLeft(b)-Canvas.GetLeft(sprite);
-     if(!b.IsVisible||fox.companion.ActualWidth!=408||Math.Min(Math.Abs(gap+b.ActualWidth),Math.Abs(gap-108))>1||(sprite.PointToScreen(new Point())-pos).Length>2)throw new Exception("Bubble position");
+     var gap=fox.speechWindow.Left+Canvas.GetLeft(b)-pos.X;
+     if(!b.IsVisible||fox.speechWindow.ActualWidth!=408||Math.Min(Math.Abs(gap+b.ActualWidth),Math.Abs(gap-108))>1||(fox.companion.Position-pos).Length>2)throw new Exception("Bubble position");
      await Task.Delay(1000);
-     if(b.IsVisible||fox.companion.ActualWidth!=108||(sprite.PointToScreen(new Point())-pos).Length>2)throw new Exception("Dismiss");
+     if(b.IsVisible||fox.speechWindow.IsVisible||!fox.companion.Drawn||(fox.companion.Position-pos).Length>2)throw new Exception("Dismiss");
      int singles=0;
      var clicks=new PetClicks(()=>singles++,fox.EnterStudio);
      int wait=System.Windows.Forms.SystemInformation.DoubleClickTime+150;
@@ -102,8 +103,8 @@ partial class Fox {
      await Task.Delay(900);
      if(fox.panelRoot==null||fox.T("style").Text!="edição não salva")throw new Exception("Settings draft");
      if(fox.w.IsVisible||!fox.companion.IsVisible)throw new Exception("Fox only");
-     var pet=fox.Get<Canvas>("fox");
-     Action right=()=>pet.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Right){RoutedEvent=UIElement.MouseRightButtonUpEvent});
+     fox.companion.IsHitTestVisible=true;
+     Action right=()=>SendMessage(fox.companion.Handle,0x205,IntPtr.Zero,IntPtr.Zero);
      right();await Task.Delay(300);
      if(!fox.Get<Border>("panel").IsVisible||fox.recording)throw new Exception("Right click");
      if(fox.w.Top+fox.w.ActualHeight>SystemParameters.WorkArea.Bottom+2)throw new Exception("Chat bounds");

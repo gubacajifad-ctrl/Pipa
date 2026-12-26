@@ -1,4 +1,4 @@
-fn draw(
+pub(crate) fn draw(
     pixels: &mut [u32; 704],
     tick: i32,
     rise: i32,

@@ -731,7 +731,7 @@ partial class Fox {
     try{
      var ui=new Fox();
      using(var source=Template(0))ui.w=(Window)XamlReader.Load(source);
-     ui.companion=new Window{Opacity=0,ShowActivated=false,ShowInTaskbar=false};
+     ui.companion=new NativePet(ui){IsHitTestVisible=false};
      ui.w.Opacity=0;ui.w.ShowActivated=false;ui.w.ShowInTaskbar=false;
      ui.InitializeStudio();ui.studio.Opacity=0;ui.studio.ShowInTaskbar=false;
      ui.studio.WindowState=WindowState.Normal;ui.studio.Width=1152;ui.studio.Height=720;
@@ -879,12 +879,11 @@ partial class Fox {
      if(args.Length==2&&args[1]=="render"){
       ui.Visible("pet",false);ui.Visible("panel",true);ui.T("input").Clear();ui.OpenChat();
       ui.w.Show();ui.w.UpdateLayout();RenderWindow(ui.w,"chat");
-      var pet=ui.Get<Canvas>("pet");((StackPanel)ui.w.Content).Children.Remove(pet);
-      ui.companion.Content=pet;ui.companion.Width=408;ui.companion.Height=138;ui.companion.WindowStyle=WindowStyle.None;
-      pet.Visibility=Visibility.Visible;
-      Art.Draw(ui.Get<Canvas>("fox"),6,4,false);
-      ui.PositionPet(ui.companion,ui.Get<Canvas>("fox"),new Rect(0,0,1200,800));
-      ui.Bubble("Tudo pronto! Quer revisar o texto comigo?",50);ui.companion.UpdateLayout();
+      var pet=ui.Get<Canvas>("pet");
+      ui.PositionPet(new Rect(0,0,1200,800));
+      ui.companion.Draw(6,4,false,PetState.Rest);ui.companion.Show();
+      if(!ui.companion.Drawn||!ui.companion.IsVisible)return 99;
+      ui.Bubble("Tudo pronto! Quer revisar o texto comigo?",50);ui.speechWindow.UpdateLayout();
       if(ui.Get<TextBlock>("speech").Foreground.ToString()!="#FF000000"||ui.Get<Border>("bubble").Background.ToString()!="#FFFFFFFF")return 99;
       RenderView(pet,"bubble");
      }
@@ -934,7 +933,7 @@ partial class Fox {
     try{SearchRequest("{\"pesquisar\":\"teste@teste.com\"}",out subject);return 205;}catch(ArgumentException){}
     using(var stream=Template(0)){
      var window=(Window)XamlReader.Load(stream);
-     for(int i=0;i<=4;i++)Art.Draw((Canvas)window.FindName("fox"),i,i,i==4);
+     for(int i=0;i<=4;i++)Art.Draw(new Canvas(),i,i,i==4);
      if(ProviderApi.Base("http://localhost:11434/v1/")!="http://localhost:11434/v1")return 2;
      try{ProviderApi.Base("http://example.org");return 3;}catch{}
      LocalStore.file=LocalStore.Scratch(".dat");

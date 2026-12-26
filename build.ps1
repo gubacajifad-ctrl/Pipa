@@ -4,7 +4,7 @@ Set-Location -LiteralPath $PSScriptRoot
 $framework="$env:windir\Microsoft.NET\Framework64\v4.0.30319"
 function Build-Pipa([string]$entry,[string]$output,[string]$kind="winexe"){
  $config=if($kind -eq "library"){"$dest\Pipa.exe.config"}else{"$output.config"}
- & "$framework\csc.exe" /nologo /optimize+ /win32icon:assets\Pipa.ico /platform:x64 /r:System.Runtime.dll /codepage:65001 "/target:$kind" "/out:$output" /lib:"$framework\WPF" /lib:"$dest" /r:System.Numerics.dll,Jint.dll,Acornima.dll,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.Wpf.dll,System.Drawing.dll,UIAutomationClient.dll,UIAutomationTypes.dll,PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll,System.Xaml.dll,System.Web.Extensions.dll,System.Net.Http.dll,System.Security.dll,System.Windows.Forms.dll @files $entry
+ & "$framework\csc.exe" /nologo /optimize+ /win32icon:assets\Pipa.ico /platform:x64 /r:System.Runtime.dll /codepage:65001 "/target:$kind" "/out:$output" /lib:"$framework\WPF" /lib:"$dest" /r:System.Numerics.dll,Jint.dll,Acornima.dll,System.Drawing.dll,UIAutomationClient.dll,UIAutomationTypes.dll,PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll,System.Xaml.dll,System.Web.Extensions.dll,System.Net.Http.dll,System.Security.dll,System.Windows.Forms.dll @files $entry
  if($LASTEXITCODE){throw "Falha de compilação"}
  Copy-Item -LiteralPath src\App.config -Destination $config -Force
 }
@@ -53,7 +53,7 @@ if($LASTEXITCODE){throw 'Falha ao inserir ícone e versão'}
 $payload=Join-Path $cache 'payload'
 $archive=[IO.Compression.ZipFile]::OpenRead($zip)
 try{
- $names=@($archive.Entries.FullName | Where-Object {$_ -notin 'HtmlAgilityPack.dll','HtmlAgilityPack-LICENSE.txt'})+@('pipa_core.dll','Pipa.UI.dll')
+ $names=@($archive.Entries.FullName | Where-Object {$_ -notin 'HtmlAgilityPack.dll','HtmlAgilityPack-LICENSE.txt','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.Wpf.dll'})+@('pipa_core.dll','Pipa.UI.dll')
  foreach($name in $names){
   $file=Join-Path $payload $name
   $null=New-Item -ItemType Directory -Force -Path (Split-Path $file)

@@ -7,7 +7,7 @@ using System.Windows.Media;
 using System.Collections.Generic;
 
 partial class Fox {
- Window studio,companion;
+ Window studio;
  bool full,closing;
  readonly Stack<Action> restore=new Stack<Action>();
  T Desk<T>(string name) where T:class{return (T)studio.FindName(name);}

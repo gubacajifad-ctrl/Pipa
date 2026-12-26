@@ -36,30 +36,23 @@ internal sealed class ModelUsage {
 partial class Fox {
  readonly Dictionary<string,ModelUsage> usage=new Dictionary<string,ModelUsage>();
  string lastModel="";
- async Task<dynamic> PostModel(string body,string model,CancellationToken token){
+ async Task<dynamic> PostModel(string body,string model,CancellationToken token,bool fast=false){
   string endpoint=cfg.url,key=cfg.key;
   int auth=cfg.auth;
-  object response=await ProviderApi.Post(endpoint+"/chat/completions",key,new StringContent(body,Encoding.UTF8,"application/json"),auth,token);
+  object response=await ProviderApi.Post(endpoint+"/chat/completions",key,new StringContent(body,Encoding.UTF8,"application/json"),auth,token,fast);
   var label=new Uri(endpoint).Authority+"  /  "+model;
   if(!usage.ContainsKey(label))usage.Add(label,new ModelUsage());
   usage[label].Observe(response);lastModel=label;
   return response;
  }
- async Task<dynamic> TextRequest(object request,string model,CancellationToken token,object fastMessages){
-  if(fastMessages!=null&&model=="nvidia/nemotron-3.5-super-vl-120b-a12b"&&new Uri(cfg.url).Host=="integrate.api.nvidia.com"){
-   var options=new {model,messages=fastMessages,chat_template_kwargs=new {enable_thinking=false}};
-   try{return await PostModel(json.Serialize(options),model,token);}
-   catch(Exception ex){
-    if(!ex.Message.StartsWith("Erro HTTP 400.")&&!ex.Message.StartsWith("Erro HTTP 422."))throw;
-   }
-  }
-  return await PostModel(json.Serialize(request),model,token);
+ Task<dynamic> TextRequest(object request,string model,CancellationToken token,bool fast){
+  return PostModel(json.Serialize(request),model,token,fast);
  }
  async Task<dynamic> ChatModel(string question,List<object> messages){
   bool plain=!Agent.Intent(question)&&cfg.mode!=1;
   string model=plain&&QuickQuestion(question)&&cfg.models.Contains(cfg.lightModel)&&cfg.lightModel!=""?cfg.lightModel:cfg.model;
   var fallback=cfg.reserveModel;
-  try{return await TextRequest(Agent.Request(cfg,question,messages,model),model,CancellationToken.None,plain&&question.Length<=180&&cfg.mode==2?messages:null);}
+  try{return await TextRequest(Agent.Request(cfg,question,messages,model),model,CancellationToken.None,plain&&question.Length<=180&&cfg.mode==2);}
   catch(ModelUnavailable){
    if(!plain||string.IsNullOrEmpty(fallback)||fallback==model||!cfg.models.Contains(fallback))throw;
   }

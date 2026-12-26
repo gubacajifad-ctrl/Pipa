@@ -68,7 +68,7 @@ partial class Fox {
  }
  Button B(string n){return Get<Button>(n);}
  TextBox T(string n){return Get<TextBox>(n);}
- void Visible(string n,bool yes){Get<UIElement>(n).Visibility=yes?Visibility.Visible:Visibility.Collapsed;}
+ void Visible(string n,bool yes){Get<UIElement>(n).Visibility=yes?Visibility.Visible:Visibility.Collapsed;if(n=="bubble"&&!yes&&placeBubble!=null)placeBubble();}
  void Status(string s){if(panelPending){logError=s;return;}Get<TextBlock>("status").Text=s;SyncStudio();}
  IEnumerable<CheckBox> Choices(){return Get<StackPanel>("choices").Children.Cast<CheckBox>();}
  List<string> Selected(){return Choices().Where(x=>x.IsChecked==true).Select(x=>(string)x.Tag).ToList();}
@@ -444,72 +444,6 @@ partial class Fox {
  static bool IsDrag(Vector d){
   return Math.Abs(d.X)>=SystemParameters.MinimumHorizontalDragDistance||Math.Abs(d.Y)>=SystemParameters.MinimumVerticalDragDistance;
  }
- void PositionPet(Window companion,Canvas fox,Rect area){
-  string path=Path.ChangeExtension(LocalStore.file,"position");
-  Point pos=new Point(area.Right-143,area.Bottom-93);
-  try{
-   string previous=File.Exists(path)?path:Path.ChangeExtension(LocalStore.legacy,"position");
-   if(File.Exists(previous)){
-    Point saved=Point.Parse(File.ReadAllText(previous));
-    if(!double.IsNaN(saved.X)&&!double.IsNaN(saved.Y))pos=saved;
-   }
-  }catch(Exception){Status("Não foi possível recuperar a posição da Pipa.");}
-  var sprite=Get<Viewbox>("sprite");var bubble=Get<Border>("bubble");
-  var tip=Get<System.Windows.Shapes.Path>("tip");
-  var flip=new ScaleTransform(-1,1);
-  sprite.RenderTransformOrigin=new Point(0.5,0.5);
-  Action align=()=>{
-   var layout=LayoutAt(pos,area,bubble.ActualWidth,bubble.ActualHeight,true);
-   Canvas.SetLeft(bubble,layout.BX);Canvas.SetTop(bubble,layout.BY);
-   Canvas.SetLeft(tip,layout.TX);Canvas.SetTop(tip,layout.TY);
-   tip.RenderTransform=layout.Flip==0?Transform.Identity:flip;
-  };
-  placeBubble=()=>{bubble.UpdateLayout();align();};
-  bubble.SizeChanged+=delegate{align();};
-  bubble.IsVisibleChanged+=delegate{tip.Visibility=bubble.Visibility;if(bubble.IsVisible)align();};
-  Action<Point> move=p=>{
-   var layout=LayoutAt(p,area,0,0,bubble.Visibility==Visibility.Visible);
-   pos=new Point(layout.X,layout.Y);
-   sprite.RenderTransform=layout.Flip==0?Transform.Identity:flip;
-   bubble.MaxWidth=layout.Room;
-   companion.Width=layout.Width;
-   ((Canvas)companion.Content).Height=layout.Height;
-   companion.Left=layout.Left;companion.Top=layout.Top;
-   Canvas.SetLeft(sprite,layout.SX);Canvas.SetTop(sprite,layout.SY);
-   if(bubble.IsVisible)align();
-  };
-  bubble.IsVisibleChanged+=delegate{move(pos);};
-  move(pos);
-  Point origin=new Point(),start=new Point();
-  bool dragging=false;
-  Func<Point> cursor=()=>PresentationSource.FromVisual(companion).CompositionTarget.TransformFromDevice.Transform(companion.PointToScreen(Mouse.GetPosition(companion)));
-  petClicks=new PetClicks(()=>Run(true),EnterStudio);
-  fox.MouseRightButtonUp+=(sender,e)=>{
-   e.Handled=true;
-   if(!fox.IsMouseCaptured)ToggleChat();
-  };
-  w.Closed+=delegate{petClicks.Cancel();};
-  fox.MouseLeftButtonDown+=(sender,e)=>{
-   petClicks.Down(e.ClickCount);
-   origin=pos;start=cursor();dragging=false;fox.CaptureMouse();
-  };
-  fox.MouseMove+=delegate{
-   if(!fox.IsMouseCaptured||Mouse.LeftButton!=MouseButtonState.Pressed)return;
-   Vector delta=cursor()-start;
-   if(!dragging&&!IsDrag(delta))return;
-   dragging=true;move(origin+delta);
-  };
-  fox.MouseLeftButtonUp+=delegate{
-   if(!fox.IsMouseCaptured)return;
-   Vector delta=cursor()-start;
-   fox.ReleaseMouseCapture();
-   if(!dragging&&!IsDrag(delta)){petClicks.Up();return;}
-   petClicks.Cancel();
-   move(origin+delta);
-   try{File.WriteAllText(path,pos.ToString(System.Globalization.CultureInfo.InvariantCulture));}
-   catch(Exception){Bubble("Não consegui salvar minha posição.",50);}
-  };
- }
  FrameworkElement panelRoot;
  bool panelPending;
  void LoadPanel(){
@@ -584,10 +518,10 @@ partial class Fox {
   EnsurePanel();RestoreCards();Tab(false);Visible("panel",true);
   var area=SystemParameters.WorkArea;
   panel.Measure(new Size(w.Width,area.Height));
-  double left=companion.Left-w.Width-8;
-  if(left<area.Left)left=companion.Left+companion.ActualWidth+8;
+  double left=companion.Position.X-w.Width-8;
+  if(left<area.Left)left=companion.Position.X+108+8;
   w.Left=Math.Max(area.Left,Math.Min(area.Right-w.Width,left));
-  w.Top=Math.Max(area.Top,Math.Min(area.Bottom-panel.DesiredSize.Height,companion.Top+companion.ActualHeight-panel.DesiredSize.Height));
+  w.Top=Math.Max(area.Top,Math.Min(area.Bottom-panel.DesiredSize.Height,companion.Position.Y+75-panel.DesiredSize.Height));
   w.Show();w.UpdateLayout();w.Top=Math.Max(area.Top,Math.Min(w.Top,area.Bottom-w.ActualHeight));w.Activate();Get<ScrollViewer>("scroll").ScrollToEnd();
   T("input").Focus();awake=tick+450;
  }
@@ -606,15 +540,14 @@ partial class Fox {
   var area=SystemParameters.WorkArea;
   w.Top=area.Top;w.Left=area.Left+(area.Width-w.Width)/2;
   w.MaxHeight=area.Height;w.UseLayoutRounding=true;w.SnapsToDevicePixels=true;w.Width=Math.Min(450,area.Width-12);w.Left=area.Left+(area.Width-w.Width)/2;
-  var fox=Get<Canvas>("fox");
+  companion=new NativePet(this);
 
   var animation=new Animation{previous=tick};
   var timer=animationTimer=new DispatcherTimer{Interval=normal};
 
-  fox.MouseEnter+=delegate{if(!timer.IsEnabled&&rise==0)ResumeFrames();};
   var panel=Get<Border>("panel");
 
-  Art.Draw(fox,0,0,false);
+
   timer.Tick+=delegate{
    int now=tick;
    bool active=ready&&(busy||recording||reading!=null||now<awake||panel.IsVisible);
@@ -626,22 +559,14 @@ partial class Fox {
     if(!active&&rise==0)ReclaimAfterClose();
    }
    var state=recording?PetState.Listening:busy?activity:reading!=null?(reading.kind=="project"?PetState.Work:PetState.Research):tick<reactionUntil?activity:PetState.Rest;
-   Art.Draw(fox,animation.frame,rise,recording,state);
+   companion.Draw(animation.frame,rise,recording,state);
   };
-  var pet=Get<Canvas>("pet");
-  ((StackPanel)w.Content).Children.Remove(pet);
-  companion=new Window{Title="Pipa • Fox",WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.Transparent,Topmost=true,ShowInTaskbar=false,ShowActivated=false,Width=408,SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,Content=pet,Left=area.Right-408};
-  PositionPet(companion,fox,area);
-  // Keep small transparent surfaces off the hardware compositor.
-  foreach(var window in new[]{w,companion}){
-   window.SourceInitialized+=delegate{
-    var surface=(System.Windows.Interop.HwndSource)PresentationSource.FromVisual(window);
-    surface.CompositionTarget.RenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
-   };
-  }
+  PositionPet(area);
+  w.SourceInitialized+=delegate{
+   var surface=(System.Windows.Interop.HwndSource)PresentationSource.FromVisual(w);
+   surface.CompositionTarget.RenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
+  };
   ConnectStudio();
-  companion.IsVisibleChanged+=delegate{if(companion.IsVisible)ResumeFrames();else timer.Stop();};
-  w.Closed+=delegate{companion.Close();};
   bool started=false;
   w.ShowInTaskbar=false;
   w.Loaded+=delegate{
@@ -651,15 +576,12 @@ partial class Fox {
   };
   w.Closed+=delegate{if(researchCancel!=null)researchCancel.Cancel();};
   w.Closed+=delegate{if(watchTimer!=null)watchTimer.Stop();if(watchRequest!=null)watchRequest.Cancel();};
-  companion.PreviewKeyDown+=(o,e)=>{if(e.SystemKey==Key.F4){e.Handled=true;w.Close();}};
   w.Closed+=delegate{if(recording)Recorder.Close();};
   if(check){
-   EventHandler rendered=null;
-   rendered=delegate{
-    companion.ContentRendered-=rendered;
+   w.Loaded+=delegate{
     w.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(delegate{
      try{
-      if(!companion.IsVisible||!fox.IsVisible||fox.ActualWidth<=0||w.IsVisible)return;
+      if(!companion.IsVisible||!companion.Drawn||w.IsVisible)return;
       ToggleChat();w.UpdateLayout();
       if(!panel.IsVisible||!T("input").IsVisible)return;
       ToggleChat();EnterStudio();studio.UpdateLayout();
@@ -669,7 +591,7 @@ partial class Fox {
      finally{w.Close();}
     }));
    };
-   companion.ContentRendered+=rendered;
+
   }
   new Application().Run(w);
  }

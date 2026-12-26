@@ -1,26 +1,16 @@
-using System;
-using System.IO;
+﻿using System;
 using System.Linq;
 using System.Text;
 using System.Collections.Generic;
-using System.Security.Cryptography;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Web.Script.Serialization;
+using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Markup;
-using System.Windows.Threading;
-using System.Xml;
 
 internal static class ProviderApi {
  internal const string Nvidia="https://integrate.api.nvidia.com/v1";
  internal static readonly string[] servers={"https://api.openai.com/v1","http://localhost:11434/v1","","https://api.deepseek.com","https://openrouter.ai/api/v1","https://generativelanguage.googleapis.com/v1beta/openai","https://api.anthropic.com/v1","https://api.groq.com/openai/v1","https://api.mistral.ai/v1","https://api.x.ai/v1","https://api.together.xyz/v1","https://api.cerebras.ai/v1","https://api.fireworks.ai/inference/v1",Nvidia};
- internal static readonly HttpClient http=new HttpClient(new HttpClientHandler{UseCookies=false,AllowAutoRedirect=false,AutomaticDecompression=System.Net.DecompressionMethods.GZip|System.Net.DecompressionMethods.Deflate}){MaxResponseContentBufferSize=16777216};
  internal static string ChatBase(string input){
   input=input.Trim();
   if(input.Length>0&&!input.Contains("://"))input="https://"+input;
@@ -37,14 +27,42 @@ internal static class ProviderApi {
   if(key.Length>8192||key.Any(char.IsControl))throw new ArgumentException("Chave inválida. Cole apenas a chave.");
   return key.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)?key.Substring(7).Trim():key;
  }
- internal static void Authorize(HttpRequestMessage req,string key,int auth){
-  if(key=="")return;
-  if(key.StartsWith("nvapi-",StringComparison.OrdinalIgnoreCase)&&req.RequestUri.Host!="integrate.api.nvidia.com")throw new ArgumentException("Esta chave requer o servidor NVIDIA NIM.");
-  if(req.RequestUri.Host=="api.anthropic.com"){
-   req.Headers.Add("anthropic-version","2023-06-01");if(auth==0)auth=2;
+ delegate int Stop();
+ delegate void Sink(IntPtr ptr,int count);
+ [DllImport("pipa_core.dll")]
+ static extern int pipa_request(byte[] info,int size,byte[] body,int length,Stop stop,Sink sink);
+ static async Task<Tuple<int,string>> Send(string target,string key,int auth,HttpContent content,CancellationToken cancel,bool fast=false){
+  var uri=new Uri(Base(target));
+  using(content)
+  using(var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancel)){
+   timeout.CancelAfter(TimeSpan.FromSeconds(content==null?20:100));
+   var token=timeout.Token;
+   var body=content==null?null:await content.ReadAsByteArrayAsync();
+   var info=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new {
+    host=uri.IdnHost,port=uri.Port,path=uri.AbsolutePath,secure=uri.Scheme=="https",
+    key=key??"",auth,fast,mime=content==null?"":content.Headers.ContentType.ToString()
+   }));
+   var task=Task.Run(()=>{
+    try{
+     string result="";
+     int code=pipa_request(info,info.Length,body,body==null?0:body.Length,()=>token.IsCancellationRequested?1:0,(ptr,n)=>{
+      var bytes=new byte[n];if(n>0)Marshal.Copy(ptr,bytes,0,n);
+      result=Encoding.UTF8.GetString(bytes).TrimStart('\ufeff');
+     });
+     return Tuple.Create(code,result);
+    }finally{Array.Clear(info,0,info.Length);if(body!=null)Array.Clear(body,0,body.Length);}
+   });
+   var stopped=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+   using(token.Register(()=>stopped.TrySetResult(true))){
+    await Task.WhenAny(task,stopped.Task);
+    token.ThrowIfCancellationRequested();
+   }
+   var reply=await task;
+   if(reply.Item1==-3)throw new ArgumentException("Esta chave requer o servidor NVIDIA NIM.");
+   if(reply.Item1==-5)throw new Exception("Resposta do provedor maior que 16 MB.");
+   if(reply.Item1<=0)throw new HttpRequestException("Falha de conexão com o provedor. Verifique o endereço e a rede.");
+   return reply;
   }
-  if(auth<=1)req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",key);
-  else req.Headers.Add(new[]{"","","x-api-key","api-key","x-goog-api-key"}[auth],key);
  }
  internal static string Route(string input){
   string route=input.Trim();
@@ -58,54 +76,37 @@ internal static class ProviderApi {
    throw new Exception("Use HTTPS ou http://localhost com a rota base da API.");
   return u.AbsoluteUri.TrimEnd('/');
  }
+ [DllImport("pipa_core.dll")]
+ static extern int pipa_models(byte[] body,int len,Sink emit);
  internal static List<string> ParseModels(string body){
-  object value=new JavaScriptSerializer{MaxJsonLength=16777216}.DeserializeObject(body);
-  var root=value as Dictionary<string,object>;
-  if(root!=null&&!root.TryGetValue("data",out value))root.TryGetValue("models",out value);
-  var list=value as System.Collections.IList;
-  if(list==null)throw new Exception("Resposta sem lista de modelos. Confira a URL base.");
-  var ids=new SortedSet<string>(StringComparer.Ordinal);
-  foreach(var item in list){
-   object id=item;
-   var entry=item as Dictionary<string,object>;
-   if(entry!=null&&!entry.TryGetValue("id",out id))entry.TryGetValue("name",out id);
-   if(!string.IsNullOrWhiteSpace(id as string))ids.Add(((string)id).Trim());
-  }
-  return ids.ToList();
+  var ids=new List<string>();
+  var json=Encoding.UTF8.GetBytes(body);
+  if(pipa_models(json,json.Length,(ptr,n)=>{
+   var data=new byte[n];Marshal.Copy(ptr,data,0,n);
+   ids.Add(Encoding.UTF8.GetString(data));
+  })==0)throw new Exception("Resposta sem lista de modelos. Confira a URL base.");
+  return ids;
  }
  internal static async Task<Tuple<string,List<string>>> Discover(string url,string key,int auth=0,string route=""){
   string next=url.EndsWith("/v1",StringComparison.OrdinalIgnoreCase)?url.Substring(0,url.Length-3):url+"/v1";
   foreach(string path in route==""&&url!=Nvidia?new[]{url,next}:new[]{url}){
    string target=route==""?path+"/models":new Uri(new Uri(path),Route(route)).AbsoluteUri;
-   using(var req=new HttpRequestMessage(HttpMethod.Get,target)){
-    if(target!=Nvidia+"/models")Authorize(req,key,auth);
-    req.Headers.UserAgent.ParseAdd("PipaDesktop/2.0");
-    req.Headers.Accept.ParseAdd("application/json");
-    using(var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(20)))
-    using(var response=await http.SendAsync(req,timeout.Token)){
-     int code=(int)response.StatusCode;
-     if(code==401||code==403)throw new Exception("HTTP "+code+" • Verifique a chave e as permissões para listar modelos.");
-     var body=await response.Content.ReadAsStringAsync();
-     if(route==""&&url!=Nvidia&&path==url&&(code==404||code==405||(code==200&&body.TrimStart().StartsWith("<"))))continue;
-     if(!response.IsSuccessStatusCode)throw new Exception("HTTP "+code+" em "+target);
-     if(body.TrimStart().StartsWith("<"))throw new Exception("O endereço abriu um site. Use a URL da API.");
-     return Tuple.Create(path,ParseModels(body));
-    }
-   }
+   var response=await Send(target,target==Nvidia+"/models"?"":key,auth,null,CancellationToken.None);
+   int code=response.Item1;
+   string body=response.Item2;
+   if(code==401||code==403)throw new Exception("HTTP "+code+" • Verifique a chave e as permissões para listar modelos.");
+   if(route==""&&url!=Nvidia&&path==url&&(code==404||code==405||(code==200&&body.TrimStart().StartsWith("<"))))continue;
+   if(code<200||code>=300)throw new Exception("HTTP "+code+" em "+target);
+   if(body.TrimStart().StartsWith("<"))throw new Exception("O endereço abriu um site. Use a URL da API.");
+   return Tuple.Create(path,ParseModels(body));
   }
   throw new Exception("Confira a URL base do provedor.");
  }
- internal static async Task<dynamic> Post(string url,string key,HttpContent content,int auth=0,System.Threading.CancellationToken token=default(System.Threading.CancellationToken)){
-  using(var req=new HttpRequestMessage(HttpMethod.Post,url)){
-   req.Content=content;
-   Authorize(req,key,auth);
-   using(var res=await http.SendAsync(req,token)){
-    int status=(int)res.StatusCode;
-    if(status==429||status==502||status==503||status==504)throw new ModelUnavailable(status);
-    if(!res.IsSuccessStatusCode)throw new Exception("Erro HTTP "+(int)res.StatusCode+". Confira endereço, chave e modelo.");
-    return new JavaScriptSerializer{MaxJsonLength=16777216}.DeserializeObject(await res.Content.ReadAsStringAsync());
-   }
-  }
+ internal static async Task<dynamic> Post(string url,string key,HttpContent content,int auth=0,CancellationToken token=default(CancellationToken),bool fast=false){
+  var response=await Send(url,key,auth,content,token,fast);
+  int status=response.Item1;
+  if(status==429||status==502||status==503||status==504)throw new ModelUnavailable(status);
+  if(status<200||status>=300)throw new Exception("Erro HTTP "+status+". Confira endereço, chave e modelo.");
+  return new JavaScriptSerializer{MaxJsonLength=16777216}.DeserializeObject(response.Item2);
  }
 }
-
