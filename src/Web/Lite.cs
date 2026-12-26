@@ -104,6 +104,7 @@ internal sealed partial class Reader {
   return await Observe(url);
  }
  internal async Task<string> LightWindow(ComputerSettings cfg,string initial=null){
+  SetupTextWindow();
   var history=new List<string>();
   int pos=-1;bool loading=false;
   string visual=null;

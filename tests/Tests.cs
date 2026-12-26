@@ -633,6 +633,10 @@ partial class Fox {
         if(!body.Children.OfType<TextBox>().Any(t=>t.Text.Contains("documentation examples")||t.Text.Contains("Example Domain")))throw new Exception("light window");
         active.Close();await manual;
        }
+       using(var stop=new System.Threading.CancellationTokenSource())
+       using(var visual=new Reader(stop)){
+        await visual.CheckNativeBrowser();
+       }
        int[] ids;
        int[] own={System.Diagnostics.Process.GetCurrentProcess().Id};
        long start=PrivateMB(own);
@@ -1074,5 +1078,26 @@ partial class Fox {
    }
    return 2;
   }catch(Exception e){Console.Error.WriteLine(e);return 1;}
+ }
+}
+
+internal sealed partial class Reader {
+ [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr handle,int id);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool SetWindowText(IntPtr handle,string text);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr handle,int message,IntPtr a,IntPtr b);
+ internal async Task CheckNativeBrowser(){
+  var manual=Manual(new ComputerSettings(),"");
+  if(!await browser.Ready.Task)throw new Exception("WebView2 indisponível");
+  var hwnd=browser.Handle;
+  IntPtr edit=GetDlgItem(hwnd,13);
+  if(edit==IntPtr.Zero||!SetWindowText(edit,"example.org"))throw new Exception("Endereço ausente");
+  browser.Navigation=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+  SendMessage(edit,0x102,(IntPtr)13,IntPtr.Zero);
+  var loaded=browser.Navigation.Task;
+  if(await Task.WhenAny(loaded,Task.Delay(18000))!=loaded||!await loaded||browser.Source!="https://example.org/")throw new Exception("Falha na barra de endereço");
+  SendMessage(GetDlgItem(hwnd,12),0xF5,IntPtr.Zero,IntPtr.Zero);
+  if(await Task.WhenAny(manual,Task.Delay(4000))!=manual)throw new Exception("Falha ao fechar navegador");
+  await manual;
+  Console.Error.WriteLine("Native address + Enter + close OK");
  }
 }

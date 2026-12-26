@@ -1,3 +1,4 @@
+mod shell;
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
 use windows::{
@@ -205,17 +206,12 @@ impl Client {
 extern "C" fn pipa_web(
     id: i32,
     op: i32,
-    parent: HWND,
     text: PCWSTR,
-    top: i32,
     right: i32,
     bottom: i32,
     notify: Notify,
 ) -> i32 {
     let client = Client { id, notify };
-    if op == 0 {
-        return client.start(parent, text, top != 0).is_ok() as i32;
-    }
     if op == 1 {
         drop(VIEWS.with(|m| m.borrow_mut().remove(&id)));
         return 1;
@@ -229,11 +225,12 @@ extern "C" fn pipa_web(
             match op {
                 2 => view.controller.SetBounds(RECT {
                     left: 0,
-                    top,
+                    top: 0,
                     right,
                     bottom,
                 }),
                 3 => web.Navigate(text),
+                11 => view.controller.NotifyParentWindowPositionChanged(),
                 4 => web.GoBack(),
                 5 => web.GoForward(),
                 6 => web.Reload(),

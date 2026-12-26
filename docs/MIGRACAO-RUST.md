@@ -18,7 +18,7 @@ Estado parcial. A Pipa continua sendo um aplicativo Windows x64 com interface WP
 | store/chat | Índice das conversas, títulos, leitura de metadados e exclusão | Seleção, ações de menu, chamadas ao modelo e apresentação |
 | browser | Leitura de HTML, tabelas, links, resultados e trechos de pesquisa | HTTP da leitura leve, validação de endereços e permissões |
 | art e pet | Quadro BGRA, janela Win32 da Fox, desenho com transparência, captura de mouse e tooltip | Gestos, temporizador do dispatcher, balão e ilustrações internas |
-| visual | Controlador WebView2, perfil privado, filtros de recursos, navegação, suspensão e extração de conteúdo | Janela, barra de endereço, autorização de URLs e adaptação dos eventos ao chat |
+| visual | Janela Win32, barra de endereço, controlador WebView2, perfil privado, filtros de recursos, navegação, suspensão e extração de conteúdo | Autorização de URLs, janela de leitura em texto e adaptação dos eventos ao chat |
 | provider | Sessão WinHTTP, autenticação, transferência de JSON e áudio, descoberta de IDs e otimização da NVIDIA | Composição de solicitações, interpretação das respostas, seleção de modelos e contabilidade |
 | audio | Comandos MCI, PCM, corte de silêncio, ganho e processo Whisper | Seleção do serviço, temporários e decodificação pelo Whisper externo |
 | agenda | Próxima ocorrência, dias concluídos ou adiados, registro de protocolo, agendador do Windows e notificações | Datas, armazenamento de tarefas e formulário |

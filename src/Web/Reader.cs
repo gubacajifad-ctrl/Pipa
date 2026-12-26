@@ -13,8 +13,8 @@ using System.Windows.Controls;
 using System.Web.Script.Serialization;
 
 internal sealed partial class Reader : IDisposable {
- readonly TextBox address=new TextBox{Padding=new Thickness(9,6,9,6),FontSize=14,Background=new SolidColorBrush(Color.FromRgb(49,49,52)),Foreground=Brushes.White,CaretBrush=Brushes.White,BorderThickness=new Thickness(0)};
- readonly DockPanel toolbar=new DockPanel{Margin=new Thickness(10,8,10,4)};
+ TextBox address;
+ DockPanel toolbar;
  readonly TaskCompletionSource<bool> closed=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
  readonly JavaScriptSerializer parser=new JavaScriptSerializer();
  string[] destinations=new string[0];
@@ -27,29 +27,28 @@ internal sealed partial class Reader : IDisposable {
   Activate();
   if(navigate!=null)navigate(link);
  }
- internal void Activate(){if(window.WindowState==WindowState.Minimized)window.WindowState=WindowState.Normal;window.Activate();}
+ internal void Activate(){
+  if(browser!=null){browser.Window(4);return;}
+  if(window==null)return;
+  if(window.WindowState==WindowState.Minimized)window.WindowState=WindowState.Normal;
+  window.Activate();
+ }
  internal int[] Processes(){return browser.Processes();}
- public void Dispose(){done=true;if(!closed.Task.IsCompleted)window.Close();}
+ public void Dispose(){done=true;if(browser!=null)browser.Dispose();if(window!=null&&!closed.Task.IsCompleted)window.Close();}
  internal async Task Manual(ComputerSettings settings,string initial){
-  Action go=()=>{
+  navigate=input=>{
    try{
-    var q=address.Text.Trim();if(q=="")return;
+    var q=input.Trim();if(q=="")return;
     if(!q.Contains("://")&&q.IndexOf(' ')<0&&q.Contains("."))q="https://"+q;
     if(!q.Contains("://"))q=DesktopTools.SearchUrl(settings,q);
     if(!InformationLink(q))throw new Exception("Use uma página HTTPS pública.");
-    browser.Command(3,q);
-   }catch(Exception e){status.Text=e.Message;}
+    if(!browser.Command(3,q))throw new Exception("Navegador indisponível.");
+   }catch(Exception e){browser.Window(2,e.Message);}
   };
-  Tool("←",()=>{browser.Command(4);});
-  Tool("→",()=>{browser.Command(5);});
-  Tool("↻",()=>browser.Command(6));
-  Tool("Ir",go,Dock.Right);
-  address.KeyDown+=(o,e)=>{if(e.Key==Key.Enter)go();};
-  toolbar.Children.Add(address);toolbar.IsEnabled=false;
-  await Start(true);toolbar.IsEnabled=true;
-  status.Text="Pipa  /  Privado     •     Digite uma busca ou um endereço HTTPS";
-  navigate=link=>{address.Text=link;go();};
-  address.Focus();if(initial!=""){address.Text=initial;go();}await closed.Task;
+  await Start(true);
+  browser.Window(2,"Pipa  /  Privado     •     Digite uma busca ou um endereço HTTPS");
+  if(initial!="")navigate(initial);
+  await closed.Task;
  }
  internal string Link(string arg){
   int i;if(!int.TryParse(arg,out i)||i<1||i>destinations.Length)throw new ArgumentException("Link fora da página atual.");
@@ -57,8 +56,7 @@ internal sealed partial class Reader : IDisposable {
  }
  internal async Task<string> Observe(string url){
   if(!InformationLink(url))throw new ArgumentException("Página não permitida.");
-  if(!window.IsVisible)await Start(false);
-  if(window.WindowState==WindowState.Minimized)Activate();
+  if(browser==null)await Start(false);else Activate();
   var page=parser.DeserializeObject(await Visit(url)) as Dictionary<string,object>;
   if(page==null)throw new Exception("Sem conteúdo legível.");
   var links=((object[])page["links"]).Cast<string>().Select(Destination).ToArray();
@@ -94,19 +92,25 @@ internal sealed partial class Reader : IDisposable {
  internal Action<string> Diagnostic {get;set;}
  internal int PagesRead {get; private set;}
  BrowserSurface browser;
- readonly Window window=new Window{Width=990,Height=690,MinWidth=540,MinHeight=360,Title="Pipa  /  Navegador privado",Background=new SolidColorBrush(Color.FromRgb(26,26,28)),Foreground=Brushes.WhiteSmoke,WindowStartupLocation=WindowStartupLocation.CenterScreen};
- readonly TextBlock status=new TextBlock{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10),TextTrimming=TextTrimming.CharacterEllipsis};
+ Window window;
+ TextBlock status;
  bool done;
  readonly CancellationTokenSource cancel;
  internal Reader(CancellationTokenSource stop){
   cancel=stop;
+ }
+ void SetupTextWindow(){
+  address=new TextBox{Padding=new Thickness(9,6,9,6),FontSize=14,Background=new SolidColorBrush(Color.FromRgb(49,49,52)),Foreground=Brushes.White,CaretBrush=Brushes.White,BorderThickness=new Thickness(0)};
+  toolbar=new DockPanel{Margin=new Thickness(10,8,10,4)};
+  window=new Window{Width=990,Height=690,MinWidth=540,MinHeight=360,Title="Pipa  /  Navegador privado",Background=new SolidColorBrush(Color.FromRgb(26,26,28)),Foreground=Brushes.WhiteSmoke,WindowStartupLocation=WindowStartupLocation.CenterScreen};
+  status=new TextBlock{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10),TextTrimming=TextTrimming.CharacterEllipsis};
   var grid=new DockPanel{Background=window.Background};
   DockPanel.SetDock(toolbar,Dock.Top);grid.Children.Add(toolbar);
   var button=new Button{Content="Fechar",Padding=new Thickness(15,6,15,6),Margin=new Thickness(10,0,12,6),Background=new SolidColorBrush(Color.FromRgb(47,47,50)),BorderThickness=new Thickness(0),Foreground=Brushes.WhiteSmoke};
   button.Click+=delegate{window.Close();};
   var bar=new DockPanel();DockPanel.SetDock(button,Dock.Right);bar.Children.Add(button);bar.Children.Add(status);
   DockPanel.SetDock(bar,Dock.Top);grid.Children.Add(bar);window.Content=grid;
-  window.Closed+=delegate{if(!done)cancel.Cancel();if(browser!=null)browser.Dispose();closed.TrySetResult(true);};
+  window.Closed+=delegate{if(!done)cancel.Cancel();closed.TrySetResult(true);};
  }
  async Task<string> Visit(string url){
   var token=cancel.Token;token.ThrowIfCancellationRequested();
@@ -121,19 +125,22 @@ internal sealed partial class Reader : IDisposable {
   }finally{browser.Navigation=null;}
  }
  async Task Start(bool manual){
-  browser=new BrowserSurface(manual,Path.Combine(LocalStore.storage,"Web"));
+  browser=new BrowserSurface();
   browser.Changed=(kind,data)=>{
-   if(kind==3)status.Text="Lendo   •   "+new Uri(data).Host;
-   if(manual&&kind==4)address.Text=data;
-   if(manual&&kind==5)status.Text="Privado   •   "+data;
-   if(kind==6)status.Text="Página indisponível ou bloqueada";
+   switch(kind){
+    case 3:browser.Window(2,"Lendo   •   "+new Uri(data).Host);break;
+    case 4:if(manual)browser.Window(3,data);break;
+    case 5:browser.Window(2,"Privado   •   "+data);break;
+    case 6:browser.Window(2,"Página indisponível ou bloqueada");break;
+    case 9:closed.TrySetResult(true);if(!done)cancel.Cancel();break;
+    case 10:if(manual&&browser.Ready.Task.Status==TaskStatus.RanToCompletion)navigate(data);break;
+   }
   };
-  ((DockPanel)window.Content).Children.Add(browser);
-  window.Show();status.Text="Iniciando navegador privado…";
+  browser.Open(manual,Path.Combine(LocalStore.storage,"Web"));
   var ready=browser.Ready.Task;
   if(await Task.WhenAny(ready,Task.Delay(20000,cancel.Token))!=ready||!await ready)throw new Exception("Não foi possível iniciar o WebView2.");
   cancel.Token.ThrowIfCancellationRequested();
-  window.StateChanged+=delegate{browser.Command(window.WindowState==WindowState.Minimized?8:9);};
+
  }
  internal async Task<string> Run(string query,ComputerSettings c,Func<string,bool> approve){
   try{
