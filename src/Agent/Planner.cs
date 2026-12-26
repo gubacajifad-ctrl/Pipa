@@ -175,7 +175,7 @@ partial class Fox {
       if((cfg.computer.Permission(id)==1||sensitive||id=="keyboard"&&observed&&goal.IndexOf(arg,StringComparison.OrdinalIgnoreCase)<0)&&!ConfirmComputer(details))throw new OperationCanceledException();
       token.ThrowIfCancellationRequested();
       if(full)LeaveStudio();
-      Visible("panel",false);Visible("bubble",false);
+      Visible("panel",false);Silence();
       await selected.Focus();
       token.ThrowIfCancellationRequested();
       if(id=="screen"){

@@ -21,7 +21,7 @@ partial class Fox {
    reclaim.Tick+=delegate{
     reclaim.Stop();
     if(closing||busy||recording||full||!panelPending||reading!=null||rise!=0||
-       Get<Border>("panel").IsVisible||Get<Border>("bubble").IsVisible)return;
+       Get<Border>("panel").IsVisible||companion.Speaking)return;
     long now=animationClock.ElapsedMilliseconds;
     if(now-lastRelease<60000){
      reclaim.Interval=TimeSpan.FromMilliseconds(60000-(now-lastRelease));
@@ -72,7 +72,7 @@ partial class Fox {
  void ReleaseChatWhenHidden(){
   if(full||busy||recording||panelPending||closing||Get<Border>("panel").IsVisible)return;
   // Closing the chat ends the awake period without cutting off a voice reply.
-  if(!Get<Border>("bubble").IsVisible)awake=0;
+  if(!companion.Speaking)awake=0;
   w.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(delegate{
    if(full||busy||recording||closing||panelPending||Get<Border>("panel").IsVisible)return;
    var cards=Get<StackPanel>("messages").Children;

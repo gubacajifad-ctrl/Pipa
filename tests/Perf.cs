@@ -7,6 +7,9 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using System.Globalization;
 partial class Fox {
+ [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+ struct Bounds {internal int L,T,R,B;}
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Bounds rect);
  [System.Runtime.InteropServices.DllImport("user32.dll")]
  static extern IntPtr SendMessage(IntPtr hwnd,uint msg,IntPtr w,IntPtr l);
  [STAThread] static int Main(string[] args){
@@ -48,18 +51,18 @@ partial class Fox {
     }
     if(Array.IndexOf(args,"--check")>=0){
      if(fox.animationTimer.IsEnabled)throw new Exception("Idle timer still running");
-     if(fox.panelRoot!=null||fox.speechWindow.IsVisible||!fox.companion.Drawn)throw new Exception("Idle layout");
+     if(fox.panelRoot!=null||fox.companion.Speaking||!fox.companion.Drawn)throw new Exception("Idle layout");
      var pos=fox.companion.Position;
      fox.awake=fox.tick+450;
      await Task.Delay(500);
      if(fox.rise==0)throw new Exception("Delayed wake");
      fox.Bubble("Teste de posição",10);
      await Task.Delay(350);
-     var b=fox.Get<Border>("bubble");
-     var gap=fox.speechWindow.Left+Canvas.GetLeft(b)-pos.X;
-     if(!b.IsVisible||fox.speechWindow.ActualWidth!=408||Math.Min(Math.Abs(gap+b.ActualWidth),Math.Abs(gap-108))>1||(fox.companion.Position-pos).Length>2)throw new Exception("Bubble position");
+     Bounds b,f;
+     if(!fox.companion.Speaking||!GetWindowRect(fox.companion.MessageHandle,out b)||!GetWindowRect(fox.companion.Handle,out f)||
+        b.R-b.L<40||b.B-b.T<20||Math.Min(Math.Abs(b.R-f.L),Math.Abs(f.R-b.L))>(f.R-f.L)/6||(fox.companion.Position-pos).Length>2)throw new Exception("Bubble position");
      await Task.Delay(1000);
-     if(b.IsVisible||fox.speechWindow.IsVisible||!fox.companion.Drawn||(fox.companion.Position-pos).Length>2)throw new Exception("Dismiss");
+     if(fox.companion.Speaking||!fox.companion.Drawn||(fox.companion.Position-pos).Length>2)throw new Exception("Dismiss");
      int singles=0;
      var clicks=new PetClicks(()=>singles++,fox.EnterStudio);
      int wait=System.Windows.Forms.SystemInformation.DoubleClickTime+150;

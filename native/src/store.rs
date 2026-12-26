@@ -230,9 +230,15 @@ unsafe extern "C" fn pipa_store(
                     .map_err(|_| io::ErrorKind::InvalidData)?;
                 emit(sink, dpapi(&encrypted, false)?.bytes());
             }
-            4 if count > 0 => {
+            4 | 8 if count > 0 => {
                 return page(&mut File::open(file)?, cursor, count as usize, |line| {
-                    emit(sink, line)
+                    if op == 4 {
+                        emit(sink, line);
+                    } else if let Some(record) = chat::decode(line) {
+                        emit(sink, record.bytes());
+                    } else {
+                        emit(sink, &[]);
+                    }
                 });
             }
             5 => chat::index(&file, sink)?,

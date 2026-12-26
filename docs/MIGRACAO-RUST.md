@@ -1,6 +1,6 @@
 # Migração para Rust
 
-Estado parcial. A Pipa continua sendo um aplicativo Windows x64 com interface WPF. O executável Pipa.exe é compilado em Rust. Ele usa pipa_core.dll e hospeda Pipa.UI.dll no mesmo processo. Não publicar como versão inteiramente Rust.
+A versão 1.2.0 combina janelas Win32 nativas e controles WPF no Windows x64. O executável Pipa.exe é compilado em Rust. Ele usa pipa_core.dll e hospeda Pipa.UI.dll no mesmo processo. Não publicar como versão inteiramente Rust.
 
 ## Revisões e recuperação
 
@@ -14,10 +14,12 @@ Estado parcial. A Pipa continua sendo um aplicativo Windows x64 com interface WP
 | Módulo nativo | O que está no Rust | O que permanece no hospedeiro .NET ou em dependências externas |
 |---|---|---|
 | main | Entrada, instância única, protocolo e seleção do serviço | PipaBridge liga o CLR à janela e aos serviços ainda gerenciados |
-| interface | Recursos XAML incorporados, limites de arraste e posicionamento da janela, balão e seta | WPF renderiza os controles e despacha eventos |
+| interface e speech | Recursos XAML incorporados, limites de arraste, janela Win32 do balão, texto, rolagem e seta | Temporizador de exibição, chat compacto, tela cheia e formulários WPF |
+| chat e context | Respostas imediatas, cálculo decimal, perguntas curtas, classificação de memórias, limite do histórico e leitura protegida em lote | Normalização, isolamento por projeto, data e hora locais, cartões, cópia e links |
+| settings | Validação do provedor, seleção dos modelos mantidos, duração, tamanho da fonte e intervalos de silêncio | Captura dos valores, perfis, permissões, serialização e apresentação |
 | store/chat | Índice das conversas, títulos, leitura de metadados e exclusão | Seleção, ações de menu, chamadas ao modelo e apresentação |
 | browser | Leitura de HTML, tabelas, links, resultados e trechos de pesquisa | HTTP da leitura leve, validação de endereços e permissões |
-| art e pet | Quadro BGRA, janela Win32 da Fox, desenho com transparência, captura de mouse e tooltip | Gestos, temporizador do dispatcher, balão e ilustrações internas |
+| art e pet | Quadro BGRA, janela Win32 da Fox, desenho com transparência, captura de mouse e tooltip | Gestos, temporizador do dispatcher e ilustrações internas |
 | visual | Janela Win32, barra de endereço, controlador WebView2, perfil privado, filtros de recursos, navegação, suspensão e extração de conteúdo | Autorização de URLs, janela de leitura em texto e adaptação dos eventos ao chat |
 | provider | Sessão WinHTTP, autenticação, transferência de JSON e áudio, descoberta de IDs e otimização da NVIDIA | Composição de solicitações, interpretação das respostas, seleção de modelos e contabilidade |
 | audio | Comandos MCI, PCM, corte de silêncio, ganho e processo Whisper | Seleção do serviço, temporários e decodificação pelo Whisper externo |

@@ -33,11 +33,20 @@ fn first_title(file: &Path) -> Option<String> {
         .take(16 << 20)
         .read_line(&mut line)
         .ok()?;
-    let raw = BASE64_STANDARD
-        .decode(line.trim().trim_start_matches('\u{feff}'))
-        .ok()?;
-    let data = dpapi(&raw, false).ok()?;
+    let data = decode(line.as_bytes())?;
     Some(label(std::str::from_utf8(data.bytes()).ok()?.get(1..)?))
+}
+pub(super) fn decode(line: &[u8]) -> Option<ProtectedBuffer> {
+    let line = std::str::from_utf8(line)
+        .ok()?
+        .trim()
+        .trim_start_matches('\u{feff}');
+    let raw = BASE64_STANDARD.decode(line).ok()?;
+    let message = dpapi(&raw, false).ok()?;
+    if !matches!(message.bytes().first(), Some(b'U' | b'P')) {
+        return None;
+    }
+    Some(message)
 }
 fn metadata(file: &Path) -> io::Result<Value> {
     let data = dpapi(&fs::read(file)?, false)?;

@@ -105,10 +105,10 @@ partial class Fox {
   string info=id=="screen"?"Enviar uma captura desta janela a "+provider+"?":id=="mouse"?"Clicar em um controle com o nome abaixo?":"Digitar no campo em foco desta janela?";
   if(!Ask(id,info+"\n\n"+selectedWindow.Name+"\n\n"+arg))return cancelled;
   if(full)LeaveStudio();
-  Visible("panel",false);Visible("bubble",false);
+  Visible("panel",false);Silence();
   Bubble("Selecione a janela de destino se o Windows não a ativar.",50);
   await selectedWindow.Focus();
-  Visible("bubble",false);
+  Silence();
   if(id=="screen"){
    var capture=await Task.Run(()=>selectedWindow.Capture());
    return await Analyze(capture,true,arg);

@@ -58,7 +58,7 @@ partial class Fox {
   if(!animationTimer.IsEnabled)animationTimer.Start();
  }
  readonly DispatcherTimer dismiss=new DispatcherTimer();
- Action placeBubble;
+ void Silence(){dismiss.Stop();if(companion!=null)companion.Silence();}
 
  T Get<T>(string n) where T:class{
   var found=w.FindName(n);
@@ -68,7 +68,7 @@ partial class Fox {
  }
  Button B(string n){return Get<Button>(n);}
  TextBox T(string n){return Get<TextBox>(n);}
- void Visible(string n,bool yes){Get<UIElement>(n).Visibility=yes?Visibility.Visible:Visibility.Collapsed;if(n=="bubble"&&!yes&&placeBubble!=null)placeBubble();}
+ void Visible(string n,bool yes){Get<UIElement>(n).Visibility=yes?Visibility.Visible:Visibility.Collapsed;}
  void Status(string s){if(panelPending){logError=s;return;}Get<TextBlock>("status").Text=s;SyncStudio();}
  IEnumerable<CheckBox> Choices(){return Get<StackPanel>("choices").Children.Cast<CheckBox>();}
  List<string> Selected(){return Choices().Where(x=>x.IsChecked==true).Select(x=>(string)x.Tag).ToList();}
@@ -147,16 +147,8 @@ partial class Fox {
     saveHistory=Get<CheckBox>("keepChat").IsChecked==true,useMemory=Get<CheckBox>("remember").IsChecked==true,memory=T("memory").Text.Trim(),provider=Get<ComboBox>("provider").SelectedIndex,url=ProviderApi.ChatBase(T("url").Text),model=T("model").Text.Trim(),key=ProviderApi.CleanKey(Get<PasswordBox>("key").Password),auth=Get<ComboBox>("auth").SelectedIndex,route=ProviderApi.Route(T("route").Text),
     voice=T("voice").Text.Trim(),vkey=ProviderApi.CleanKey(Get<PasswordBox>("vkey").Password),stt=T("stt").Text.Trim(),style=T("style").Text,
     mic=Get<CheckBox>("mic").IsChecked==true,show=Get<CheckBox>("show").IsChecked==true,items=cfg.items};
-   if(c.key.StartsWith("nvapi-")&&new Uri(c.url).Host!="integrate.api.nvidia.com")throw new Exception("Selecione NVIDIA NIM para esta chave.");
    if(c.voice!="")c.voice=ProviderApi.Base(c.voice);
-   if(c.model==""||(!new Uri(c.url).IsLoopback&&c.key=="")||(c.mic&&c.voice!=""&&c.stt==""))throw new Exception("Preencha o modelo, a chave para IA remota e o modelo de voz se ativado.");
-   if(!int.TryParse(T("seconds").Text,out c.seconds)||c.seconds<2||c.seconds>120||!int.TryParse(T("font").Text,out c.font)||c.font<12||c.font>24)throw new Exception("Verifique a duração e o tamanho da letra.");
-   c.models=providerOpen==null&&cfg.url==c.url&&!Choices().Any()?cfg.models.ToList():Selected();
-   if(!c.models.Contains(c.model))c.models.Insert(0,c.model);
-   if(c.url==cfg.url&&c.key==cfg.key){
-    if(c.models.Contains(cfg.lightModel))c.lightModel=cfg.lightModel;
-    if(c.models.Contains(cfg.reserveModel))c.reserveModel=cfg.reserveModel;
-   }
+   ApplyProviderSettings(c);
    c.profiles=new List<Profile>(cfg.profiles);
    if(ready&&c.url!=cfg.url&&!c.profiles.Any(p=>p.url==cfg.url))c.profiles.Add(Profile.From(cfg));
    c.profiles.RemoveAll(p=>p.url==c.url);
@@ -170,7 +162,7 @@ partial class Fox {
    c.reports=cfg.reports;
    LocalStore.Persist(c);
    history.Clear();
-   cfg=c;Get<TextBlock>("learned").Text=Agent.Preference(c);ready=true;ShowApprovals();providerListDirty=true;Switcher();if(full)RefreshNavigation();awake=tick+450;Visible("bubble",false);Tab(false);if(full)Page("thread");Status("Salvo. Envie uma mensagem para testar a IA.");
+   cfg=c;Get<TextBlock>("learned").Text=Agent.Preference(c);ready=true;ShowApprovals();providerListDirty=true;Switcher();if(full)RefreshNavigation();awake=tick+450;Silence();Tab(false);if(full)Page("thread");Status("Salvo. Envie uma mensagem para testar a IA.");
    ScheduleWatch();RefreshQueue();settingsDirty=false;
   }catch(Exception e){Status(e.Message);}
  }
@@ -180,15 +172,12 @@ partial class Fox {
 
  }
  void SetupDismiss(){dismiss.Tick+=delegate{
-  dismiss.Stop();Visible("bubble",false);
+  Silence();
   if(!busy&&!recording&&!full&&panelPending&&reading==null)awake=0;
  };}
  void Bubble(string s,int duration){
   if(full){Status(s);return;}
-  var b=Get<TextBlock>("speech");b.FontSize=cfg.font;b.LineHeight=Math.Ceiling(cfg.font*1.42);b.Text=s;
-  dismiss.Stop();
-  Visible("bubble",true);((ScrollViewer)b.Parent).ScrollToTop();
-  if(placeBubble!=null)placeBubble();
+  dismiss.Stop();companion.Speak(s);
   if(!recording){
    dismiss.Interval=TimeSpan.FromMilliseconds(duration*100.0);
    dismiss.Start();
@@ -203,7 +192,8 @@ partial class Fox {
   try{page=LocalStore.Page(ref earlier,40,activeChat.FileName);}catch(IOException){Status("Não consegui ler o histórico.");return;}
   foreach(string record in page){
    try{
-    string entry=LocalStore.DecodeChat(record);
+    if(record.Length==0){logError="Não consegui abrir uma mensagem antiga.";continue;}
+    string entry=record;
     Message(entry.Substring(1),entry[0]=='U',true);
     if(restoreContext&&activeChat.FileName!=LocalStore.LogFile&&history.Count<20)
      history.Insert(0,new Turn{role=entry[0]=='U'?"user":"assistant",content=entry.Substring(1)});
@@ -276,37 +266,6 @@ partial class Fox {
   StyleMessage((Border)children[replay?0:children.Count-1]);
  }
  List<Turn> history=new List<Turn>();
- static string Instant(string s){
-  if(s.Length>100)return null;
-  string q=System.Text.RegularExpressions.Regex.Replace(s.ToLowerInvariant(),@"[\s,!?\.]+"," ").Trim();
-  if(q.StartsWith("pipa "))q=q.Substring(5);
-  if(q.EndsWith(" pipa"))q=q.Substring(0,q.Length-5);
-  switch(q){
-   case "oii":case "olá pipa":case "e aí":case "opa":case "oi":case "olá":case "ola":case "oi pipa":return "Oi! Como posso ajudar?";
-   case "tudo bem":case "oi tudo bem":case "como você está":case "olá tudo bem":case "como vai":case "como você está se sentindo":return "Estou ótima! E você, como está?";
-   case "obrigado":case "obrigada":case "valeu":return "Por nada!";
-   case "bom dia":return "Bom dia! Como posso ajudar?";
-   case "boa tarde":return "Boa tarde! Como posso ajudar?";
-   case "boa noite":return "Boa noite! Como posso ajudar?";
-   case "que horas sao":case "que horas são agora aqui":case "qual o horário":case "que horas são":case "que horas são agora":case "qual é a hora":return "Agora são "+DateTime.Now.ToString("HH:mm")+".";
-   case "que dia e hoje":case "qual a data de hoje":case "que dia da semana é hoje":case "que dia é hoje":case "qual é a data de hoje":return "Hoje é "+DateTime.Today.ToString("dddd, d 'de' MMMM 'de' yyyy",new System.Globalization.CultureInfo("pt-BR"))+".";
-  }
-  var match=System.Text.RegularExpressions.Regex.Match(q,@"^(?:quanto (?:é|e|dá|da|são) |calcule )?(-?\d{1,9})\s*(mais|menos|vezes|dividido por|% de|por cento de|[+*/x×÷-])\s*(-?\d{1,9})$");
-  if(!match.Success)return null;
-  decimal a=decimal.Parse(match.Groups[1].Value),b=decimal.Parse(match.Groups[3].Value);
-  string op=match.Groups[2].Value;
-  if(op=="mais")op="+";
-  if(op=="menos")op="-";
-  if(op=="vezes"||op=="x")op="*";
-  if(op=="% de"||op=="por cento de")return (a*b/100).ToString(new System.Globalization.CultureInfo("pt-BR"));
-  if(op=="dividido por")op="/";
-  if((op=="/"||op=="÷")&&b==0)return "Não dá para dividir por zero.";
-  decimal value=op=="+"?a+b:op=="-"?a-b:op=="*"||op=="×"?a*b:a/b;
-  return value.ToString(new System.Globalization.CultureInfo("pt-BR"));
- }
- static bool QuickQuestion(string s){
-  return s.Length<=180&&System.Text.RegularExpressions.Regex.IsMatch(s,@"(?i)^(?:o que (?:é|significa)|quem (?:foi|é)|qual (?:é )?a capital|como se (?:escreve|diz)|quanto (?:é|dá)|qual a diferença entre)\s")&&!System.Text.RegularExpressions.Regex.IsMatch(s,@"(?i)\b(?:tela|arquivo|janela|pesquise|abra|clique|navegue|site|internet|hoje)\b");
- }
  async Task<string> Reply(string s,string known=null,bool routed=false,DesktopTool tool=null,string argument=null){
   Learn(cfg,s);
   if(Companion.WantsBrief(s))return Companion.Brief(cfg,DateTime.Now);
@@ -412,9 +371,9 @@ partial class Fox {
    local=local||brief;
    activity=Companion.ForTool(brief?"tasks":action==null?null:action.Id);
    Message(display,true, false,local);Status(brief?"Consultando agenda…":local?"Verificando permissões…":"Pensando…");
-   if(known==null&&!full&&cfg.show&&(voice||!Get<Border>("panel").IsVisible))Bubble("Pensando…",1200);else Visible("bubble",false);
+   if(known==null&&!full&&cfg.show&&(voice||!Get<Border>("panel").IsVisible))Bubble("Pensando…",1200);else Silence();
    string answer=await Reply(s,known,true,action,arg);Message(answer,false,false,local);React(PetState.Reply);Status(WindowsAgenda.Error??logError??"Pronta");
-   if(!full&&cfg.show&&(voice||!Get<Border>("panel").IsVisible))Bubble(action!=null&&action.Id=="read"?"Arquivo disponível no chat.":await ModuleCode.BubbleText(cfg,answer),cfg.seconds*10);else Visible("bubble",false);
+   if(!full&&cfg.show&&(voice||!Get<Border>("panel").IsVisible))Bubble(action!=null&&action.Id=="read"?"Arquivo disponível no chat.":await ModuleCode.BubbleText(cfg,answer),cfg.seconds*10);else Silence();
   }catch(Exception e){React(PetState.Trouble);Status(e.Message);Bubble(e.Message,80);}
   finally{busy=false;Lock(recording);awake=tick+450;SyncStudio();if(agendaIdle!=null)agendaIdle();ReleaseChatWhenHidden();}
  }

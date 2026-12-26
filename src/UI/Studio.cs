@@ -143,7 +143,7 @@ partial class Fox {
   Get<TextBlock>("report").Foreground=Brushes.PeachPuff;
   RefreshColors();
   Page(recording||busy||activeChat!=null||history.Count>0?"thread":"welcome");
-  Visible("bubble",false);
+  Silence();
   studio.Show();w.Hide();companion.Hide();studio.Activate();Draft.Focus();
  }
  void LeaveStudio(){

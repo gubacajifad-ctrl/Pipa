@@ -14,7 +14,7 @@ internal static class LocalStore {
   Directory.CreateDirectory(storage);
   return Path.Combine(storage,Guid.NewGuid().ToString("N")+extension);
  }
- enum Op { Read,Save,Append,Decode,Page,Index,RemoveChat,Title }
+ enum Op { Read,Save,Append,Decode,Page,Index,RemoveChat,Title,Messages }
  delegate void Sink(IntPtr buffer,int length);
  [DllImport("pipa_core.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
  static extern long pipa_store(Op op,string path,UIntPtr n,string temp,UIntPtr m,byte[] bytes,UIntPtr size,long cursor,int count,Sink sink);
@@ -45,7 +45,7 @@ internal static class LocalStore {
  }
  internal static List<string> Page(ref long cursor,int size,string path=null){
   var page=new List<string>(size);
-  if(size>0)cursor=Call(Op.Page,path??LogFile,page.Add,null,null,cursor,size);
+  if(size>0)cursor=Call(path==null?Op.Page:Op.Messages,path??LogFile,page.Add,null,null,cursor,size);
   return page;
  }
  internal static void AppendChat(string text,bool user,string path=null){

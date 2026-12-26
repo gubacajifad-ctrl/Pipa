@@ -18,6 +18,8 @@ using System.Windows.Threading;
 using System.Xml;
 
 partial class Fox {
+ [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr handle,int id);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder s,int length);
  static void Render(Fox ui,string name){RenderWindow(ui.studio,name);}
  static void RenderWindow(Window host,string name){
   host.UpdateLayout();RenderView((FrameworkElement)host.Content,name);
@@ -881,15 +883,17 @@ partial class Fox {
      }
      ui.LeaveStudio();
      if(args.Length==2&&args[1]=="render"){
-      ui.Visible("pet",false);ui.Visible("panel",true);ui.T("input").Clear();ui.OpenChat();
+      ui.Visible("panel",true);ui.T("input").Clear();ui.OpenChat();
       ui.w.Show();ui.w.UpdateLayout();RenderWindow(ui.w,"chat");
-      var pet=ui.Get<Canvas>("pet");
       ui.PositionPet(new Rect(0,0,1200,800));
       ui.companion.Draw(6,4,false,PetState.Rest);ui.companion.Show();
       if(!ui.companion.Drawn||!ui.companion.IsVisible)return 99;
-      ui.Bubble("Tudo pronto! Quer revisar o texto comigo?",50);ui.speechWindow.UpdateLayout();
-      if(ui.Get<TextBlock>("speech").Foreground.ToString()!="#FF000000"||ui.Get<Border>("bubble").Background.ToString()!="#FFFFFFFF")return 99;
-      RenderView(pet,"bubble");
+      ui.Bubble("Tudo pronto! Quer revisar o texto comigo?",50);
+      if(!ui.companion.Speaking)return 99;
+      var content=new StringBuilder(512);
+      GetWindowText(GetDlgItem(ui.companion.MessageHandle,1),content,content.Capacity);
+      if(content.ToString()!="Tudo pronto! Quer revisar o texto comigo?")return 99;
+
      }
      ui.w.Close();ui.companion.Close();
      return 0;
@@ -1057,7 +1061,10 @@ partial class Fox {
      series=json.Deserialize<Item>(json.Serialize(series.Copy()));
      if(series.On("2026-12-19")||series.Finished("2026-12-25")||!series.Finished("2026-12-24")||series.time!="12:30")return 110;
      if(Instant("Quanto é 12 × 8?")!="96"||Instant("Que horas são?")==null||Instant("Qual o sentido da vida?")!=null)return 21;
+     test.companion=new NativePet(test){Position=new Point(600,200)};
      test.Bubble("Teste",10);
+     if(!test.companion.Speaking)return 99;
+     test.Silence();
      var ids=ProviderApi.ParseModels("{\"data\":[{\"id\":\"b\"},{\"id\":\"a\"},{\"id\":\"b\"}]}");
      test.ShowModels(ids,ids);
      if(test.Selected().Count!=2||test.T("model").Text!="a")return 5;

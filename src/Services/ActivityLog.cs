@@ -9,20 +9,14 @@ internal static class ActivityLog {
   var line=DateTime.Now.ToString("dd/MM HH:mm")+"    "+label+" · "+outcome;
   config.activity=new[]{line}.Concat(config.activity).Take(Capacity).ToList();
  }
+ [System.Runtime.InteropServices.DllImport("pipa_core.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,ExactSpelling=true)]
+ static extern int pipa_quiet(string start,int n,string end,int m,int minute);
  internal static void Validate(string from,string to){
-  if(from==""&&to=="")return;
-  DateTime a,b;
-  if(!Parse(from,out a)||!Parse(to,out b)||a==b)
+  if(pipa_quiet(from,from.Length,to,to.Length,0)<0)
    throw new ArgumentException("Use dois horários diferentes em HH:mm ou deixe os dois vazios.");
  }
- static bool Parse(string value,out DateTime result){
-  return DateTime.TryParseExact(value,"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out result);
- }
  internal static bool Quiet(Config config,DateTime now){
-  if(config.quiet)return true;
-  DateTime a,b;
-  if(!Parse(config.silenceStart,out a)||!Parse(config.silenceEnd,out b))return false;
-  var t=now.TimeOfDay;
-  return a<b?t>=a.TimeOfDay&&t<b.TimeOfDay:t>=a.TimeOfDay||t<b.TimeOfDay;
+  string a=config.silenceStart??"",b=config.silenceEnd??"";
+  return config.quiet||pipa_quiet(a,a.Length,b,b.Length,now.Hour*60+now.Minute)==1;
  }
 }

@@ -14,7 +14,22 @@ partial class Fox {
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr handle);
   readonly Input input;
   readonly Fox owner;
-  IntPtr handle;
+  IntPtr handle,speech;
+  [DllImport("pipa_core.dll")] static extern IntPtr pipa_speech_create();
+  [DllImport("pipa_core.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+  static extern void pipa_speech(IntPtr hwnd,string text,int font,double scale,int x,int y,int right,int bottom,int top,int flip);
+  internal bool Speaking {get{return speech!=IntPtr.Zero&&IsWindowVisible(speech);}}
+  internal IntPtr MessageHandle {get{return speech;}}
+  internal void Speak(string text){
+   if(speech==IntPtr.Zero)speech=pipa_speech_create();
+   if(speech==IntPtr.Zero){owner.Status("Não foi possível abrir o balão.");return;}
+   var area=SystemParameters.WorkArea;
+   if(text!=null)text=text.Replace("\r\n","\n").Replace("\n","\r\n");
+   pipa_speech(speech,text,(int)owner.cfg.font,scale,Px(Position.X),Px(Position.Y),Px(area.Right),Px(area.Bottom),Px(area.Top),Flip);
+  }
+  internal void Silence(){
+   if(speech!=IntPtr.Zero){pipa_pet_window(speech,0,0,0);speech=IntPtr.Zero;}
+  }
   internal IntPtr Handle {get{return handle;}}
   internal bool IsHitTestVisible=true;
   internal bool IsVisible {get{return handle!=IntPtr.Zero&&IsWindowVisible(handle);}}
@@ -43,8 +58,8 @@ partial class Fox {
    pipa_pet_window(handle,1,0,0);
    owner.ResumeFrames();
   }
-  internal void Hide(){if(handle!=IntPtr.Zero)pipa_pet_window(handle,2,0,0);if(owner.animationTimer!=null)owner.animationTimer.Stop();}
-  internal void Close(){if(handle!=IntPtr.Zero)pipa_pet_window(handle,0,0,0);handle=IntPtr.Zero;GC.KeepAlive(input);}
+  internal void Hide(){Silence();if(handle!=IntPtr.Zero)pipa_pet_window(handle,2,0,0);if(owner.animationTimer!=null)owner.animationTimer.Stop();}
+  internal void Close(){Silence();if(handle!=IntPtr.Zero)pipa_pet_window(handle,0,0,0);handle=IntPtr.Zero;GC.KeepAlive(input);}
   internal void Move(Point pos,int flip){
    Position=pos;
    if(Flip!=flip){Flip=flip;last=-1;Paint();}
@@ -59,7 +74,7 @@ partial class Fox {
   internal bool Drawn {get{return last!=-1;}}
  }
  NativePet companion;
- Window speechWindow;
+
  void PositionPet(Rect area){
   string path=System.IO.Path.ChangeExtension(LocalStore.file,"position");
   Point pos=new Point(area.Right-143,area.Bottom-93);
@@ -67,32 +82,11 @@ partial class Fox {
    string saved=System.IO.File.Exists(path)?path:System.IO.Path.ChangeExtension(LocalStore.legacy,"position");
    if(System.IO.File.Exists(saved))pos=Point.Parse(System.IO.File.ReadAllText(saved));
   }catch(Exception){Status("Não foi possível recuperar a posição da Pipa.");}
-  var bubble=Get<Border>("bubble");
-  var tip=Get<System.Windows.Shapes.Path>("tip");
-  var flip=new ScaleTransform(-1,1);
-  var pet=Get<Canvas>("pet");
-  ((StackPanel)w.Content).Children.Remove(pet);
-  pet.Visibility=Visibility.Visible;
-  speechWindow=new Window{Title="Pipa • Mensagem",WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.Transparent,Topmost=true,ShowInTaskbar=false,ShowActivated=false,Height=138,ResizeMode=ResizeMode.NoResize,Content=pet};
-  Action align=()=>{
-   var layout=LayoutAt(pos,area,bubble.ActualWidth,bubble.ActualHeight,true);
-   speechWindow.Left=layout.Left;speechWindow.Top=layout.Top;speechWindow.Width=layout.Width;
-   Canvas.SetLeft(bubble,layout.BX);Canvas.SetTop(bubble,layout.BY);
-   Canvas.SetLeft(tip,layout.TX);Canvas.SetTop(tip,layout.TY);
-   tip.RenderTransform=layout.Flip==0?Transform.Identity:flip;
-  };
-  placeBubble=()=>{
-   tip.Visibility=bubble.Visibility;
-   if(bubble.Visibility!=Visibility.Visible){speechWindow.Hide();return;}
-   align();speechWindow.Show();speechWindow.UpdateLayout();align();
-  };
-  bubble.SizeChanged+=delegate{align();};
   Action<Point> move=p=>{
    var layout=LayoutAt(p,area);
    pos=new Point(layout.X,layout.Y);
    companion.Move(pos,layout.Flip);
-   bubble.MaxWidth=layout.Room;
-   if(speechWindow.IsVisible)align();
+   if(companion.Speaking)companion.Speak(null);
   };
   move(pos);
   Point origin=new Point(),start=new Point();
@@ -115,6 +109,6 @@ partial class Fox {
     case 7:w.Dispatcher.BeginInvoke(new Action(w.Close));break;
    }
   };
-  w.Closed+=delegate{petClicks.Cancel();speechWindow.Close();companion.Close();};
+  w.Closed+=delegate{petClicks.Cancel();companion.Close();};
  }
 }

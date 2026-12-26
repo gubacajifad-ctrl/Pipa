@@ -10,12 +10,6 @@
   
  </Window.Resources>
  <StackPanel TextElement.Foreground="#F5F2FC">
-  <Canvas Name="pet" Height="138">
-  <Border Name="bubble" MaxWidth="300" VerticalAlignment="Top" Visibility="Collapsed" Background="White" CornerRadius="16" BorderBrush="#D6D4DC" BorderThickness="1" Padding="14,11" Margin="0,0,0,0">
-   <ScrollViewer MaxHeight="108" VerticalScrollBarVisibility="Auto"><TextBlock Name="speech" Foreground="Black" FontFamily="Segoe UI Variable Text, Segoe UI" FontWeight="Medium" TextWrapping="Wrap"/></ScrollViewer>
-  </Border>
-  <Path Name="tip" Visibility="Collapsed" IsHitTestVisible="False" Fill="White" Stroke="#D6D4DC" StrokeThickness="1" StrokeLineJoin="Round" Data="M 0,0 L 11,8 L 0,16"/>
-  </Canvas>
   <Border Name="panel" Margin="3,5,3,4" Visibility="Collapsed" Background="#22222D" CornerRadius="18" Padding="14" BorderBrush="#4B425C" BorderThickness="2">
   </Border>
  </StackPanel>
