@@ -419,7 +419,7 @@ partial class Fox {
   finally{busy=false;Lock(recording);awake=tick+450;SyncStudio();if(agendaIdle!=null)agendaIdle();ReleaseChatWhenHidden();}
  }
  static Point ClampPet(Point p,Rect area){
-  return new Point(Math.Max(area.Left,Math.Min(p.X,area.Right-108)),Math.Max(area.Top,Math.Min(p.Y,area.Bottom-75)));
+  var layout=LayoutAt(p,area);return new Point(layout.X,layout.Y);
  }
  PetClicks petClicks;
  sealed class PetClicks {
@@ -458,39 +458,24 @@ partial class Fox {
   var tip=Get<System.Windows.Shapes.Path>("tip");
   var flip=new ScaleTransform(-1,1);
   sprite.RenderTransformOrigin=new Point(0.5,0.5);
-  bool leftSide=true;
   Action align=()=>{
-   double x=Canvas.GetLeft(sprite),y=Canvas.GetTop(sprite)+39;
-   double top=Math.Max(0,Math.Min(138-bubble.ActualHeight,y-bubble.ActualHeight/2));
-   double edge=leftSide?x:x+108;
-   Canvas.SetLeft(bubble,leftSide?edge-bubble.ActualWidth:edge);
-   Canvas.SetTop(bubble,top);
-   Canvas.SetLeft(tip,edge+(leftSide?-1:1));
-   Canvas.SetTop(tip,y-8);
-   tip.RenderTransform=leftSide?Transform.Identity:flip;
+   var layout=LayoutAt(pos,area,bubble.ActualWidth,bubble.ActualHeight,true);
+   Canvas.SetLeft(bubble,layout.BX);Canvas.SetTop(bubble,layout.BY);
+   Canvas.SetLeft(tip,layout.TX);Canvas.SetTop(tip,layout.TY);
+   tip.RenderTransform=layout.Flip==0?Transform.Identity:flip;
   };
   placeBubble=()=>{bubble.UpdateLayout();align();};
   bubble.SizeChanged+=delegate{align();};
   bubble.IsVisibleChanged+=delegate{tip.Visibility=bubble.Visibility;if(bubble.IsVisible)align();};
   Action<Point> move=p=>{
-   pos=ClampPet(p,area);
-   double before=pos.X-area.Left,after=area.Right-pos.X-108;
-   leftSide=before>=300||before>=after;
-   sprite.RenderTransform=leftSide?Transform.Identity:flip;
-   double room=Math.Min(300,leftSide?before:after);
-   bubble.MaxWidth=room;
-   bool expanded=bubble.Visibility==Visibility.Visible;
-   companion.Width=expanded?408:108;
-   ((Canvas)companion.Content).Height=expanded?138:75;
-   if(!expanded){
-    companion.Left=pos.X;companion.Top=pos.Y;
-    Canvas.SetLeft(sprite,0);Canvas.SetTop(sprite,0);
-    return;
-   }
-   companion.Left=pos.X-(leftSide?room:0);
-   companion.Top=Math.Max(area.Top,Math.Min(area.Bottom-138,pos.Y-31));
-   Canvas.SetLeft(sprite,leftSide?room:0);
-   Canvas.SetTop(sprite,pos.Y-companion.Top);
+   var layout=LayoutAt(p,area,0,0,bubble.Visibility==Visibility.Visible);
+   pos=new Point(layout.X,layout.Y);
+   sprite.RenderTransform=layout.Flip==0?Transform.Identity:flip;
+   bubble.MaxWidth=layout.Room;
+   companion.Width=layout.Width;
+   ((Canvas)companion.Content).Height=layout.Height;
+   companion.Left=layout.Left;companion.Top=layout.Top;
+   Canvas.SetLeft(sprite,layout.SX);Canvas.SetTop(sprite,layout.SY);
    if(bubble.IsVisible)align();
   };
   bubble.IsVisibleChanged+=delegate{move(pos);};
@@ -529,7 +514,7 @@ partial class Fox {
  bool panelPending;
  void LoadPanel(){
   if(panelRoot!=null)return;
-  using(var stream=typeof(Fox).Assembly.GetManifestResourceStream("Panel.xaml"))
+  using(var stream=Template(1))
    panelRoot=(FrameworkElement)XamlReader.Load(stream);
   ((Border)w.FindName("panel")).Child=panelRoot;
   Assets(w);
@@ -608,7 +593,7 @@ partial class Fox {
  }
  bool renderVerified;
  void Start(bool check=false){
-  using(var stream=typeof(Fox).Assembly.GetManifestResourceStream("Fox.xaml"))w=(Window)XamlReader.Load(stream);
+  using(var stream=Template(0))w=(Window)XamlReader.Load(stream);
   Directory.CreateDirectory(LocalStore.storage);
   string source=File.Exists(LocalStore.file)?LocalStore.file:LocalStore.legacy;
   if(File.Exists(source)){string saved=LocalStore.ReadSettings(source);

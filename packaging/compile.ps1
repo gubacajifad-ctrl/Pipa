@@ -5,7 +5,7 @@ $null=New-Item -ItemType Directory -Force -Path $output
 $zip=Join-Path $PWD 'dist\Pipa-Windows-x64.zip'
 $archive=[IO.Compression.ZipFile]::OpenRead($zip)
 try{
- if($archive.Entries.Count -ne 36 -or $archive.Entries.FullName -notcontains "Pipa.UI.dll" -or $archive.Entries.FullName -notcontains "pipa_core.dll" -or $archive.Entries.FullName -match '(^Dados/|\.\.|:|^/|\\)'){throw 'Pacote inesperado'}
+ if($archive.Entries.Count -ne 34 -or $archive.Entries.FullName -notcontains "Pipa.UI.dll" -or $archive.Entries.FullName -notcontains "pipa_core.dll" -or $archive.Entries.FullName -match '(^Dados/|\.\.|:|^/|\\)'){throw 'Pacote inesperado'}
  [IO.File]::WriteAllLines("$PWD\.cache\files.txt",[string[]]$archive.Entries.FullName)
 }finally{$archive.Dispose()}
 $csc="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"

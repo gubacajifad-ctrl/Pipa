@@ -1,3 +1,4 @@
+mod chat;
 use base64::prelude::*;
 use std::{
     ffi::OsString,
@@ -234,6 +235,12 @@ unsafe extern "C" fn pipa_store(
                     emit(sink, line)
                 });
             }
+            5 => chat::index(&file, sink)?,
+            6 if file.extension().is_some_and(|s| s == "chat") => chat::remove(&file)?,
+            7 => emit(
+                sink,
+                chat::label(&String::from_utf8_lossy(bytes)).as_bytes(),
+            ),
             _ => return Err(io::ErrorKind::InvalidInput.into()),
         }
         Ok(0)

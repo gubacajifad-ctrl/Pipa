@@ -4,37 +4,20 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Security.Cryptography;
 using System.Web.Script.Serialization;
-using System.Text;
 internal sealed partial class ChatRecord {
  public bool Pinned {get;set;}
  public string Project {get;set;}
  public string Caption {get{return string.IsNullOrEmpty(Project)?Date:Path.GetFileName(Project)+"   ·   "+Date;}}
- string Meta {get{return FileName+".meta";}}
- internal ChatRecord Restore(){
-  if(File.Exists(Meta)){
-   var m=new JavaScriptSerializer().Deserialize<ChatRecord>(LocalStore.ReadSettings(Meta));
-   if(string.IsNullOrWhiteSpace(m.Title))throw new InvalidDataException();
-   Title=m.Title;Project=m.Project;Pinned=m.Pinned;
-  }
-  return this;
- }
  public ChatRecord(){}
  internal void Update(string title,bool pinned,string project){
   title=title.Trim();
   if(title==""||title.Any(char.IsControl)||title.Length>100)throw new ArgumentException("Use um título de até 100 caracteres.");
   var data=new JavaScriptSerializer().Serialize(new {Title=title,Pinned=pinned,Project=project});
-  string tmp=LocalStore.Scratch(".tmp");
-  try{
-   File.WriteAllBytes(tmp,ProtectedData.Protect(Encoding.UTF8.GetBytes(data),null,DataProtectionScope.CurrentUser));
-   if(File.Exists(Meta))File.Replace(tmp,Meta,null);else File.Move(tmp,Meta);
-   Title=title;Pinned=pinned;Project=project;
-  }finally{if(File.Exists(tmp))File.Delete(tmp);}
+  LocalStore.SaveMetadata(FileName,data);
+  Title=title;Pinned=pinned;Project=project;
  }
- internal void Delete(){
-  File.Delete(Meta);File.Delete(FileName);
- }
+ internal void Delete(){LocalStore.RemoveChat(FileName);}
 }
 partial class Fox {
  void Archive(string folder){

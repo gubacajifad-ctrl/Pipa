@@ -20,7 +20,7 @@ partial class Fox {
   w.Closed+=delegate{closing=true;if(studio!=null)studio.Close();};
  }
  void InitializeStudio(){
-  using(var source=typeof(Fox).Assembly.GetManifestResourceStream("Studio.xaml"))studio=(Window)XamlReader.Load(source);
+  using(var source=Template(2))studio=(Window)XamlReader.Load(source);
   Assets(studio);SetupNavigation();
   studio.WindowState=WindowState.Maximized;
   studio.MaxHeight=SystemParameters.PrimaryScreenHeight;

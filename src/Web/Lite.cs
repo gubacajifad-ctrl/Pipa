@@ -10,7 +10,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Input;
-using HtmlAgilityPack;
+using System.Runtime.InteropServices;
 
 internal sealed partial class LitePage {
  internal string Url,Text;
@@ -50,27 +50,38 @@ internal sealed partial class LitePage {
   throw new Exception("Redirecionamentos demais.");
  }
  static string Clean(string s){return Regex.Replace(WebUtility.HtmlDecode(s),@"\s+"," ").Trim();}
+ public sealed class Document {
+  public string Text {get;set;}
+  public string[][] Links {get;set;}
+ }
+ delegate void HtmlSink(IntPtr ptr,int length);
+ [DllImport("pipa_core.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+ static extern void pipa_html(string html,int length,int search,HtmlSink sink);
  internal static LitePage Parse(Uri uri,string html){
-  var doc=new HtmlDocument{OptionMaxNestedChildNodes=100};
-  doc.LoadHtml(html);
-  if(SearchAddress(uri.AbsoluteUri))return ParseSearch(uri,doc);
-  var page=new LitePage{Url=uri.AbsoluteUri};
-  var root=doc.GetElementbyId("b_results")??doc.DocumentNode.SelectSingleNode("//article|//main|//body")??doc.DocumentNode;
-  foreach(var n in root.Descendants().Where(x=>x.Name=="script"||x.Name=="style"||x.Name=="noscript"||x.Name=="svg"||x.Name=="template"||x.Attributes["hidden"]!=null).ToList())n.Remove();
-  var tables=root.Descendants("table").Where(t=>t.HasClass("infobox")||t.HasClass("wikitable"))
-   .Take(2).SelectMany(t=>t.Descendants("tr").Reverse().Take(8).Reverse()).Select(t=>Clean(t.InnerText));
-  var blocks=tables.Concat(root.Descendants().Where(x=>Regex.IsMatch(x.Name,"^(h[1-5]|p|li|blockquote|pre)$")).Take(300).Select(x=>Clean(x.InnerText))).Where(x=>x.Length>0).Distinct();
-  string text=string.Join("\n\n",blocks);
-  if(text.Length<60)text=Clean(root.InnerText);
-  page.Text=text.Substring(0,Math.Min(text.Length,24000));
-  foreach(var a in root.Descendants("a").Take(250)){
-   Uri link;string href=a.GetAttributeValue("href","");string label=Clean(a.InnerText);
-   if(href==""||href.StartsWith("#")||href.Length>1500||label==""||!Uri.TryCreate(uri,WebUtility.HtmlDecode(href),out link)||!Reader.InformationLink(link.AbsoluteUri)||page.Links.Contains(link.AbsoluteUri))continue;
-   string destination=Reader.Destination(link.AbsoluteUri);if(!Reader.InformationLink(destination)||page.Links.Contains(destination))continue;
-   page.Links.Add(destination);page.Labels.Add(label.Substring(0,Math.Min(90,label.Length)));
-   if(page.Links.Count>=20)break;
+  bool search=SearchAddress(uri.AbsoluteUri);
+  string json=null;
+  pipa_html(html,html.Length,search?1:0,(ptr,n)=>{
+   var bytes=new byte[n];Marshal.Copy(ptr,bytes,0,n);
+   json=System.Text.Encoding.UTF8.GetString(bytes);
+  });
+  if(string.IsNullOrEmpty(json))throw new InvalidOperationException("Não foi possível ler a página.");
+  var doc=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=4194304}.Deserialize<Document>(json);
+  var page=new LitePage{Url=uri.AbsoluteUri,Text=doc.Text};
+  foreach(var a in doc.Links){
+   Uri link;
+   if(!Uri.TryCreate(uri,a[0],out link))continue;
+   if(search){
+    page.AddResult(link.AbsoluteUri,a[1],a[2],uri.Host);
+    if(page.Links.Count==8)break;
+    continue;
+   }
+   if(!Reader.InformationLink(link.AbsoluteUri))continue;
+   string destination=Reader.Destination(link.AbsoluteUri);
+   if(!Reader.InformationLink(destination)||page.Links.Contains(destination))continue;
+   page.Links.Add(destination);page.Labels.Add(a[1]);
+   if(page.Links.Count==20)break;
   }
-  return page;
+  return search?page.FinishSearch():page;
  }
  internal string Summary(){
   return Url+"\n"+Text.Substring(0,Math.Min(3800,Text.Length))+"\nLinks numerados:\n"+string.Join("\n",Links.Select((u,i)=>(i+1)+" "+new Uri(u).Host+" "+Labels[i]));

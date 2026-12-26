@@ -672,7 +672,7 @@ partial class Fox {
          LocalStore.file=LocalStore.Scratch(".dat");
          try{
           var chat=new Fox();
-          using(var stream=typeof(Fox).Assembly.GetManifestResourceStream("Fox.xaml"))chat.w=(Window)XamlReader.Load(stream);
+          using(var stream=Template(0))chat.w=(Window)XamlReader.Load(stream);
           chat.cfg.computer.autonomous=true;
           chat.cfg.computer.engine=1;
           chat.cfg.computer.rules["search"]=2;
@@ -730,7 +730,7 @@ partial class Fox {
     LocalStore.file=LocalStore.Scratch(".dat");
     try{
      var ui=new Fox();
-     using(var source=typeof(Fox).Assembly.GetManifestResourceStream("Fox.xaml"))ui.w=(Window)XamlReader.Load(source);
+     using(var source=Template(0))ui.w=(Window)XamlReader.Load(source);
      ui.companion=new Window{Opacity=0,ShowActivated=false,ShowInTaskbar=false};
      ui.w.Opacity=0;ui.w.ShowActivated=false;ui.w.ShowInTaskbar=false;
      ui.InitializeStudio();ui.studio.Opacity=0;ui.studio.ShowInTaskbar=false;
@@ -840,7 +840,7 @@ partial class Fox {
      }
      var sample=ui.chats.Single(c=>c.Title=="Quanto é 4 + 5?");
      ui.EditChat(sample,()=>sample.Update("Plano de pesquisa",true,"Estudos"));
-     var saved=ChatRecord.Read().Single(c=>c.FileName==sample.FileName).Restore();
+     var saved=ChatRecord.Read().Single(c=>c.FileName==sample.FileName);
      if(saved.Title!="Plano de pesquisa"||!saved.Pinned||saved.Project!="Estudos")return 96;
      ui.Archive("Estudos");ui.studio.UpdateLayout();
      if(ui.Desk<ListBox>("chatList").Items.Count!=1)return 97;
@@ -932,7 +932,7 @@ partial class Fox {
     if(SearchRequest("{\"pesquisar\":\"informação\",\"tema\":\"Teste\"}",out subject)!="informação"||subject!="Teste")return 203;
     if(SearchRequest("{\"pesquisar\":\"x\",\"action\":\"open\"}",out subject)!=null)return 204;
     try{SearchRequest("{\"pesquisar\":\"teste@teste.com\"}",out subject);return 205;}catch(ArgumentException){}
-    using(var stream=typeof(Fox).Assembly.GetManifestResourceStream("Fox.xaml")){
+    using(var stream=Template(0)){
      var window=(Window)XamlReader.Load(stream);
      for(int i=0;i<=4;i++)Art.Draw((Canvas)window.FindName("fox"),i,i,i==4);
      if(ProviderApi.Base("http://localhost:11434/v1/")!="http://localhost:11434/v1")return 2;
@@ -942,7 +942,7 @@ partial class Fox {
      if(IsDrag(new Vector(0,0))||!IsDrag(new Vector(25,0)))return 9;
      if(ClampPet(new Point(-10,900),new Rect(0,0,1280,720))!=new Point(0,645))return 10;
      if(ProviderApi.ParseModels("{\"models\":[{\"name\":\"local\"}]}").Single()!="local")return 11;
-     if(window.FindName("expand")!=null||window.FindName("toggle")!=null||typeof(Fox).Assembly.GetManifestResourceStream("Studio.xaml")==null)return 22;
+     if(window.FindName("expand")!=null||window.FindName("toggle")!=null||Template(2)==null)return 22;
      try{ProviderApi.Route("/v1/../models");return 23;}catch(ArgumentException){}
      try{ProviderApi.CleanKey("abc\r\ndef");return 24;}catch(ArgumentException){}
      var config=new Config{memory="teste-privado"};

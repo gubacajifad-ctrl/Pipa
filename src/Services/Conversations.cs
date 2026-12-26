@@ -8,28 +8,22 @@ using System.Windows.Media;
 using System.Windows.Input;
 
 internal sealed partial class ChatRecord {
- internal string FileName;
+ public string FileName {get;set;}
+ public long Modified {get;set;}
+ public bool Warning {get;set;}
  internal DateTime Changed;
  public string Title {get;set;}
  public string Date {get{return Changed.ToLocalTime().ToString("dd/MM/yyyy  HH:mm");}}
  internal static string Folder {get{return Path.ChangeExtension(LocalStore.file,"chats");}}
  internal static IEnumerable<ChatRecord> Read(){
-  if(File.Exists(LocalStore.LogFile)&&new FileInfo(LocalStore.LogFile).Length>0)
-   yield return new ChatRecord{FileName=LocalStore.LogFile,Title="Conversas anteriores",Changed=File.GetLastWriteTimeUtc(LocalStore.LogFile)};
-  if(!Directory.Exists(Folder))yield break;
-  foreach(var f in new DirectoryInfo(Folder).EnumerateFiles("*.chat")){
-   Guid id;
-   if(!Guid.TryParseExact(Path.GetFileNameWithoutExtension(f.Name),"N",out id)||f.Length==0)continue;
-   string title="Conversa salva";
-   try{title=Label(LocalStore.DecodeChat(File.ReadLines(f.FullName).First()).Substring(1));}
-   catch(Exception){}
-   yield return new ChatRecord{FileName=f.FullName,Title=title,Changed=f.LastWriteTimeUtc};
+  var parser=new System.Web.Script.Serialization.JavaScriptSerializer();
+  foreach(var row in LocalStore.ChatIndex()){
+   var c=parser.Deserialize<ChatRecord>(row);
+   c.Changed=DateTime.FromFileTimeUtc(c.Modified);
+   yield return c;
   }
  }
- internal static string Label(string s){
-  string title=System.Text.RegularExpressions.Regex.Replace(s,@"\s+"," ").Trim();
-  return title.Length>86?title.Substring(0,85)+"…":title;
- }
+ internal static string Label(string s){return LocalStore.Title(s);}
 }
 partial class Fox {
  List<ChatRecord> chats=new List<ChatRecord>();
@@ -37,7 +31,11 @@ partial class Fox {
  bool indexed;
  void IndexChats(){
   if(indexed)return;
-  try{chats=ChatRecord.Read().Select(c=>{try{return c.Restore();}catch(Exception){logError="Não foi possível carregar dados de organização de uma conversa.";return c;}}).OrderByDescending(c=>c.Changed).ToList();indexed=true;}
+  try{
+   chats=ChatRecord.Read().OrderByDescending(c=>c.Changed).ToList();
+   if(chats.Any(c=>c.Warning))logError="Não foi possível carregar dados de organização de uma conversa.";
+   indexed=true;
+  }
   catch(IOException){logError="Não foi possível ler a lista de conversas.";}
   catch(UnauthorizedAccessException){logError="Sem acesso à pasta de conversas.";}
  }

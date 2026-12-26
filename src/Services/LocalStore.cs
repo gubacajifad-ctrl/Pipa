@@ -14,7 +14,7 @@ internal static class LocalStore {
   Directory.CreateDirectory(storage);
   return Path.Combine(storage,Guid.NewGuid().ToString("N")+extension);
  }
- enum Op { Read,Save,Append,Decode,Page }
+ enum Op { Read,Save,Append,Decode,Page,Index,RemoveChat,Title }
  delegate void Sink(IntPtr buffer,int length);
  [DllImport("pipa_core.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
  static extern long pipa_store(Op op,string path,UIntPtr n,string temp,UIntPtr m,byte[] bytes,UIntPtr size,long cursor,int count,Sink sink);
@@ -26,6 +26,16 @@ internal static class LocalStore {
   });
   if(next<0)throw new IOException("Não foi possível acessar os dados locais da Pipa. Confira o arquivo e as permissões da conta do Windows.");
   return next;
+ }
+ internal static List<string> ChatIndex(){
+  var rows=new List<string>();Call(Op.Index,file,rows.Add);return rows;
+ }
+ internal static string Title(string text){
+  string title=null;Call(Op.Title,file,s=>title=s,Encoding.UTF8.GetBytes(text));return title;
+ }
+ internal static void RemoveChat(string path){Call(Op.RemoveChat,path);}
+ internal static void SaveMetadata(string path,string data){
+  Call(Op.Save,path+".meta",null,Encoding.UTF8.GetBytes(data),Scratch(".tmp"));
  }
  internal static string ReadSettings(string path){
   string result=null;Call(Op.Read,path,s=>result=s);return result;

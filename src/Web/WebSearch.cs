@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Text.RegularExpressions;
-using HtmlAgilityPack;
 
 internal sealed partial class LitePage {
  internal bool Results;
@@ -36,20 +35,7 @@ internal sealed partial class LitePage {
   Text=string.Join("\n\n",Links.Select((url,i)=>(i+1)+". "+Labels[i]+"\n"+url+(Snippets[i]==""?"":"\n"+Snippets[i])));
   return this;
  }
- internal static LitePage ParseSearch(Uri uri,HtmlDocument doc){
-  var page=new LitePage{Url=uri.AbsoluteUri};
-  foreach(var a in doc.DocumentNode.Descendants("a")){
-   var heading=a.Descendants("h3").FirstOrDefault();
-   if(!a.HasClass("result__a")&&a.ParentNode.Name!="h2"&&heading==null)continue;
-   Uri dest;
-   if(!Uri.TryCreate(uri,WebUtility.HtmlDecode(a.GetAttributeValue("href","")),out dest))continue;
-   var row=a.Ancestors().FirstOrDefault(x=>x.HasClass("b_algo")||x.HasClass("result")||x.HasClass("g"));
-   var snippet=row==null?null:row.Descendants().FirstOrDefault(x=>x.Name=="p"||x.HasClass("result__snippet")||x.HasClass("VwiC3b"));
-   page.AddResult(dest.AbsoluteUri,(heading??a).InnerText,snippet==null?"":snippet.InnerText,uri.Host);
-   if(page.Links.Count==8)break;
-  }
-  return page.FinishSearch();
- }
+
 }
 internal sealed partial class Reader {
  internal Task<LitePage> Lookup(string url,Func<string,bool> approve){return LookupText(url,approve,cancel.Token);}

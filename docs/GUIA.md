@@ -80,7 +80,7 @@ O teste --test inclui execução de um aplicativo de teste sem argumentos e caso
 
 ## Janela, voz e navegação
 
-Use a versão x64 com o Runtime do Edge WebView2 instalado. Mantenha HtmlAgilityPack.dll (1.13.2) e as três DLLs do WebView2 junto do executável. As configurações ficam na barra lateral da tela cheia.
+Use a versão x64 com o Runtime do Edge WebView2 instalado. Mantenha pipa_core.dll, Pipa.UI.dll e as três DLLs do WebView2 junto do executável. As configurações ficam na barra lateral da tela cheia.
 
 Selecione o perfil de aprovação e salve as permissões em Computador. Cada ação nova começa em Perguntar. Use + para selecionar a janela ou escolha quando solicitado. Clique na raposa para começar e outra vez para enviar. Também é possível usar Falar ou escrever no chat.
 

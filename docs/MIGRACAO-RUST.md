@@ -14,11 +14,14 @@ Estado parcial. A Pipa continua sendo um aplicativo Windows x64 com interface WP
 | Módulo nativo | O que está no Rust | O que permanece no hospedeiro .NET ou em dependências externas |
 |---|---|---|
 | main | Entrada, instância única, protocolo e seleção do serviço | PipaBridge liga o CLR à janela e aos serviços ainda gerenciados |
+| interface | Recursos XAML incorporados, limites de arraste e posicionamento da janela, balão e seta | WPF renderiza os controles e despacha eventos |
+| store/chat | Índice das conversas, títulos, leitura de metadados e exclusão | Seleção, ações de menu, chamadas ao modelo e apresentação |
+| browser | Leitura de HTML, tabelas, links, resultados e trechos de pesquisa | HTTP, validação de endereços, permissões e navegação visual com WebView2 |
 | art | Quadro BGRA, estados, cadência e parada sem polling | Canvas WPF, entrada, gestos e balão |
 | audio | Comandos MCI, PCM, corte de silêncio, ganho e processo Whisper | Seleção do serviço, temporários e decodificação pelo Whisper externo |
 | agenda | Próxima ocorrência, dias concluídos ou adiados, registro de protocolo, agendador do Windows e notificações | Datas, armazenamento de tarefas e formulário |
 | plan | Limite de etapas, repetições e verificação depois de entrada | Comunicação com o modelo, JSON, permissões, ferramentas e cancelamento |
-| store | DPAPI por usuário, substituição de configurações, registros protegidos e paginação reversa | Serialização JSON, compatibilidade de perfis, organização de conversas e apresentação |
+| store | DPAPI por usuário, substituição de configurações, registros protegidos e paginação reversa | Serialização JSON, compatibilidade de perfis, formulários e apresentação |
 
 A interface chama Rust no próprio processo. Não há serviço Rust residente no sono. O buffer de pixels pertence ao WPF. A lista temporária da agenda pode ser ordenada no lugar. Os identificadores de plano são exclusivos de cada pedido e são destruídos em finally. Os dados que a DPAPI devolve são emprestados durante a chamada, liberados em Drop e apagados antes da liberação quando contêm texto em claro.
 
