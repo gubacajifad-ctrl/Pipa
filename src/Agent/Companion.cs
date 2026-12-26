@@ -1,8 +1,9 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Text.RegularExpressions;
+using System.Runtime.InteropServices;
+using System.Text;
 
 internal enum PetState { Rest, Thinking, Research, Work, Listening, Reply, Trouble, Waiting }
 internal static class Companion {
@@ -13,22 +14,41 @@ internal static class Companion {
    default:return PetState.Work;
   }
  }
+ delegate void TextSink(IntPtr ptr,int size);
+ [DllImport("pipa_core.dll")]
+ static extern void pipa_brief(byte[] input,int len,TextSink emit);
  internal static bool WantsBrief(string input){
-  return input.Length<150&&Regex.IsMatch(Recall.Fold(input),@"^(?:pipa[, ]+)?(?:(?:me |faca |mostre |quero |diga |de |o |um )+)?(?:resumo (?:do meu dia|de hoje|do dia)|o que tenho (?:para )?hoje|como esta minha agenda hoje)[?!. ]*$");
+  return input.Length<150&&SpokenTasks.IsBrief(Recall.Fold(input));
  }
  internal static string Brief(Config c,DateTime now){
   string day=Agenda.Key(now);
-  var pending=c.items.Where(i=>!i.Finished(day)).ToList();
-  var today=pending.Where(i=>i.On(day)&&i.date!="").OrderBy(i=>i.time=="").ThenBy(i=>i.time).ToList();
-  int overdue=pending.Count(i=>!i.daily&&i.date!=""&&string.CompareOrdinal(i.date,day)<0);
-  int loose=pending.Count(i=>i.date=="");
-  string greeting=now.Hour<12?"Bom dia":now.Hour<18?"Boa tarde":"Boa noite";
-  var text=greeting+"! Hoje você tem "+today.Count+(today.Count==1?" tarefa pendente.":" tarefas pendentes.");
-  if(overdue>0)text+=" Em atraso de outros dias: "+overdue+".";
-  if(loose>0)text+=" Sem data: "+loose+".";
-  foreach(var item in today.Take(4))text+="\n• "+(item.time==""?"":item.time+"  ")+item.title;
-  if(today.Count>4)text+="\nVeja as demais em Minhas tarefas.";
+  var items=c.items.Select(i=>new {i.title,i.date,i.daily,i.time,finished=i.Finished(day)});
+  var data=Encoding.UTF8.GetBytes(new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=int.MaxValue}.Serialize(new {day,hour=now.Hour,items}));
+  string text=null;
+  pipa_brief(data,data.Length,(ptr,n)=>text=SpokenTasks.ReadText(ptr,n));
+  if(text==null)throw new InvalidOperationException("Não foi possível montar o resumo.");
   return text;
+ }
+}
+
+internal static class SpokenTasks {
+ delegate void Parsed(IntPtr title,int len,int days,int minute,int daily);
+ [DllImport("pipa_core.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+ static extern int pipa_spoken(int op,string text,int length,int minute,Parsed emit);
+ internal static bool IsRequest(string s){return pipa_spoken(0,s,s.Length,0,null)!=0;}
+ internal static bool UnclearMinutes(string s){return pipa_spoken(1,s,s.Length,0,null)!=0;}
+ internal static bool IsBrief(string s){return pipa_spoken(3,s,s.Length,0,null)!=0;}
+ internal static string ReadText(IntPtr ptr,int len){
+  var bytes=new byte[len];Marshal.Copy(ptr,bytes,0,len);
+  return Encoding.UTF8.GetString(bytes);
+ }
+ internal static Proposal Parse(string raw,DateTime now){
+  Proposal task=null;
+  pipa_spoken(2,raw,raw.Length,now.Hour*60+now.Minute,(ptr,n,offset,minute,daily)=>{
+   task=new Proposal{action="create",title=ReadText(ptr,n),date=Agenda.Key(now.Date.AddDays(offset)),daily=daily!=0,
+    time=TimeSpan.FromMinutes(minute).ToString(@"hh\:mm")};
+  });
+  return task;
  }
 }
 

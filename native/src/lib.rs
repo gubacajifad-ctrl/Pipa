@@ -11,5 +11,6 @@ mod provider;
 mod reminders;
 mod settings;
 mod speech;
+mod spoken;
 mod store;
 mod visual;

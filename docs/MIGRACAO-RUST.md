@@ -14,7 +14,7 @@ A versão 1.2.0 combina janelas Win32 nativas e controles WPF no Windows x64. O 
 | Módulo nativo | O que está no Rust | O que permanece no hospedeiro .NET ou em dependências externas |
 |---|---|---|
 | main | Entrada, instância única, protocolo e seleção do serviço | PipaBridge liga o CLR à janela e aos serviços ainda gerenciados |
-| interface e speech | Recursos XAML incorporados, limites de arraste, janela Win32 do balão, texto, rolagem e seta | Temporizador de exibição, chat compacto, tela cheia e formulários WPF |
+| interface e speech | Recursos XAML e ícones incorporados, limites de arraste, janela Win32 do balão, texto, rolagem e seta | Temporizador de exibição, chat compacto, tela cheia e formulários WPF |
 | chat e context | Respostas imediatas, cálculo decimal, perguntas curtas, classificação de memórias, limite do histórico e leitura protegida em lote | Normalização, isolamento por projeto, data e hora locais, cartões, cópia e links |
 | settings | Validação do provedor, seleção dos modelos mantidos, duração, tamanho da fonte e intervalos de silêncio | Captura dos valores, perfis, permissões, serialização e apresentação |
 | store/chat | Índice das conversas, títulos, leitura de metadados e exclusão | Seleção, ações de menu, chamadas ao modelo e apresentação |
@@ -23,6 +23,7 @@ A versão 1.2.0 combina janelas Win32 nativas e controles WPF no Windows x64. O 
 | visual | Janela Win32, barra de endereço, controlador WebView2, perfil privado, filtros de recursos, navegação, suspensão e extração de conteúdo | Autorização de URLs, janela de leitura em texto e adaptação dos eventos ao chat |
 | provider | Sessão WinHTTP, autenticação, transferência de JSON e áudio, descoberta de IDs e otimização da NVIDIA | Composição de solicitações, interpretação das respostas, seleção de modelos e contabilidade |
 | audio | Comandos MCI, PCM, corte de silêncio, ganho e processo Whisper | Seleção do serviço, temporários e decodificação pelo Whisper externo |
+| spoken | Interpretação de lembretes por voz, horários relativos, recorrência diária e resumo do dia | Transcrição de entrada, conversão da data local, confirmação e persistência |
 | agenda | Próxima ocorrência, dias concluídos ou adiados, registro de protocolo, agendador do Windows e notificações | Datas, armazenamento de tarefas e formulário |
 | plan | Limite de etapas, repetições e verificação depois de entrada | Comunicação com o modelo, JSON, permissões, ferramentas e cancelamento |
 | store | DPAPI por usuário, substituição de configurações, registros protegidos e paginação reversa | Serialização JSON, compatibilidade de perfis, formulários e apresentação |

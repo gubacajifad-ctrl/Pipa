@@ -4,6 +4,7 @@ unsafe extern "C" fn pipa_template(id: i32, len: *mut i32) -> *const u8 {
         0 => include_bytes!("../ui/Fox.xaml"),
         1 => include_bytes!("../ui/Panel.xaml"),
         2 => include_bytes!("../ui/Studio.xaml"),
+        3 => include_bytes!("../ui/icons.tsv"),
         _ => return std::ptr::null(),
     };
     if len.is_null() {
