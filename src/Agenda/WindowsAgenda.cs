@@ -7,16 +7,35 @@ using System.Text.RegularExpressions;
 using System.Globalization;
 using System.Diagnostics;
 using System.Security;
+using System.Security.Principal;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Web.Script.Serialization;
 
 
 internal static class WindowsAgenda {
- internal static readonly string Exe=typeof(WindowsAgenda).Assembly.Location;
+ internal static readonly string Exe=Executable();
+ static string Executable(){using(var process=Process.GetCurrentProcess())return process.MainModule.FileName;}
  internal static readonly bool Test=Path.GetFileName(Exe).Equals("PipaTeste.exe",StringComparison.OrdinalIgnoreCase);
  static readonly string suffix=Test?"Test":"";
  internal static readonly string Scheme="pipa-agenda"+suffix.ToLowerInvariant();
- internal static readonly string AppId="Pipa.Desktop.Agenda"+suffix;
+ [DllImport("pipa_core.dll")] static extern int pipa_register(int test);
+ [DllImport("pipa_core.dll",CharSet=CharSet.Unicode,ExactSpelling=true)] static extern int pipa_schedule(string name,string start,string end);
+ [DllImport("pipa_core.dll",CharSet=CharSet.Unicode,ExactSpelling=true)] static extern int pipa_toast(int test,string xml,string tag);
+ internal static void Register(){Marshal.ThrowExceptionForHR(pipa_register(Test?1:0));}
+ static void Schedule(DateTime? date){
+  string name;
+  using(var user=WindowsIdentity.GetCurrent())name="Pipa - Agenda"+suffix+" - "+user.User.Value;
+  string start=null,end=null;
+  if(date.HasValue){
+   var earliest=DateTime.Now.AddSeconds(3);
+   var at=date.Value<earliest?earliest:date.Value;
+   const string format="yyyy-MM-dd'T'HH:mm:ss";
+   start=at.ToString(format,inv);
+   end=at.Date.AddDays(2).ToString(format,inv);
+  }
+  Marshal.ThrowExceptionForHR(pipa_schedule(name,start,end));
+ }
  internal static readonly string Single=@"Local\PipaDesktop_v2"+suffix;
  static readonly string folder=Path.Combine(LocalStore.storage,"Agenda"+suffix);
  static readonly CultureInfo inv=CultureInfo.InvariantCulture;
@@ -72,11 +91,11 @@ internal static class WindowsAgenda {
    var after=due.At.AddMinutes(1);
    due=Upcoming(cfg,from).Where(x=>x.At<after&&!File.Exists(Marker(x))).Concat(Upcoming(cfg,after)).OrderBy(x=>x.At).FirstOrDefault();
   }
-  if(due==null){NativeAgenda.Schedule(null);File.Delete(nextFile);return;}
+  if(due==null){Schedule(null);File.Delete(nextFile);return;}
   var tmp=nextFile+".tmp";
   File.WriteAllText(tmp,Stamp(due.At));
   try{
-   NativeAgenda.Schedule(due.At);
+   Schedule(due.At);
    if(File.Exists(nextFile))File.Replace(tmp,nextFile,null);else File.Move(tmp,nextFile);
   }finally{if(File.Exists(tmp))File.Delete(tmp);}
  }
@@ -113,13 +132,13 @@ internal static class WindowsAgenda {
    "<action activationType=\"protocol\" content=\"Concluir\" arguments=\""+link+"done-"+token+"\"/></actions></toast>";
  }
  static string Ticket(Due d){return d.Item.id+"|"+d.Day+"|"+Stamp(d.At);}
- static void Deliver(){
+ internal static void Deliver(){
 
   Locked(()=>{
    if(!File.Exists(nextFile)){Plan(Load(),ReadStamp(Stamp(DateTime.Now)));return;}
    var stamp=File.ReadAllText(nextFile);
    var at=ReadStamp(stamp);
-   if(at>DateTime.Now){NativeAgenda.Schedule(at);return;}
+   if(at>DateTime.Now){Schedule(at);return;}
    var cfg=Load();Directory.CreateDirectory(folder);
    var now=ReadStamp(Stamp(DateTime.Now));
    if(at<now.AddDays(-1))at=now.AddDays(-1);
@@ -130,7 +149,7 @@ internal static class WindowsAgenda {
     if(File.Exists(marker))continue;
     File.WriteAllText(Path.Combine(folder,token+".ticket"),Ticket(d));
     var xml=ToastXml(d.Item.title,token,d.At.ToString("dd/MM HH:mm",inv));
-    NativeAgenda.Show(xml,token);
+    Marshal.ThrowExceptionForHR(pipa_toast(Test?1:0,xml,token.Substring(0,16)));
     File.WriteAllText(marker,"");
    }
    foreach(var path in Directory.GetFiles(folder,"*.sent"))if(File.GetLastWriteTime(path)<DateTime.Now.AddDays(-2))File.Delete(path);
@@ -170,17 +189,13 @@ internal static class WindowsAgenda {
   if(changed)Refresh(cfg);
   return changed;
  }
- internal static int Command(string[] args){
-  Active=true;
-  try{
-   if(args[0]=="--agenda-deliver"){Deliver();return 0;}
-   if(args[0]=="--agenda-init"){
-    NativeAgenda.Register();
-    Initialize(File.Exists(LocalStore.file)?Load():new Config());
-    return Error==null?0:1;
-   }
-   if(args.Length!=2||args[0]!="--agenda-action")return 2;
-   if(!Queue(args[1]))return 2;
+ internal static int RegisterAgenda(){
+  Register();
+  Initialize(File.Exists(LocalStore.file)?Load():new Config());
+  return Error==null?0:1;
+ }
+ internal static int ApplyNotification(string uri){
+   if(!Queue(uri))return 2;
    using(var gate=new Mutex(false,Single)){
     bool owned;
     try{owned=gate.WaitOne(300);}catch(AbandonedMutexException){owned=true;}
@@ -188,6 +203,5 @@ internal static class WindowsAgenda {
     else using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,Single+"Pending"))signal.Set();
    }
    return Error==null?0:1;
-  }catch(Exception e){if(Test)Console.Error.WriteLine(e);return 3;}
  }
 }

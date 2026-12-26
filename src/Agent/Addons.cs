@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -40,7 +40,7 @@ public sealed class Addon {
   }catch(Exception){return 3;}
  }
  internal async Task<string> RunScript(string input,CancellationToken cancel){
-  var start=new ProcessStartInfo(typeof(Addon).Assembly.Location,"--plugin-worker"){CreateNoWindow=true,UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true};
+  var start=new ProcessStartInfo(WindowsAgenda.Exe,"--plugin-worker"){CreateNoWindow=true,UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true};
   using(var proc=Process.Start(start)){
    try{
     var output=proc.StandardOutput.ReadToEndAsync();

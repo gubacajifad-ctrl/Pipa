@@ -1,6 +1,6 @@
 # Migração para Rust
 
-Estado parcial. A Pipa continua sendo um aplicativo Windows x64 com interface WPF. O pacote contém o núcleo nativo em pipa_core.dll e a aplicação C#. Não publicar como versão inteiramente Rust.
+Estado parcial. A Pipa continua sendo um aplicativo Windows x64 com interface WPF. O executável Pipa.exe é compilado em Rust. Ele usa pipa_core.dll e hospeda Pipa.UI.dll no mesmo processo. Não publicar como versão inteiramente Rust.
 
 ## Revisões e recuperação
 
@@ -11,11 +11,12 @@ Estado parcial. A Pipa continua sendo um aplicativo Windows x64 com interface WP
 
 ## Fronteiras atuais
 
-| Módulo nativo | O que está no Rust | O que permanece no Windows ou C# |
+| Módulo nativo | O que está no Rust | O que permanece no hospedeiro .NET ou em dependências externas |
 |---|---|---|
+| main | Entrada, instância única, protocolo e seleção do serviço | PipaBridge liga o CLR à janela e aos serviços ainda gerenciados |
 | art | Quadro BGRA, estados, cadência e parada sem polling | Canvas WPF, entrada, gestos e balão |
 | audio | Comandos MCI, PCM, corte de silêncio, ganho e processo Whisper | Seleção do serviço, temporários e decodificação pelo Whisper externo |
-| agenda | Próxima ocorrência, exclusão dos dias concluídos ou adiados | Datas, armazenamento de tarefas, agendador do Windows, notificações e formulário |
+| agenda | Próxima ocorrência, dias concluídos ou adiados, registro de protocolo, agendador do Windows e notificações | Datas, armazenamento de tarefas e formulário |
 | plan | Limite de etapas, repetições e verificação depois de entrada | Comunicação com o modelo, JSON, permissões, ferramentas e cancelamento |
 | store | DPAPI por usuário, substituição de configurações, registros protegidos e paginação reversa | Serialização JSON, compatibilidade de perfis, organização de conversas e apresentação |
 
@@ -55,7 +56,7 @@ Teste conjunto por stdio MCP com o projeto real. Rust Anything produziu um relat
 
 Na máquina de desenvolvimento, remover apenas os blocos context_mode, serena e rust_anything do config.toml do espaço de trabalho. Remover apenas a entrada rtk hook codex de hooks.json e a referência de RTK.md no AGENTS.md do mesmo espaço. Remover do PATH do usuário apenas a entrada Pipa.Dev\bin. Os executáveis e os relatórios ficam em %LOCALAPPDATA%\Pipa.Dev. As skills locais ficam em ~/.agents/skills. O arquivo beautiful-windows.patch registra a adaptação no verificador da cópia local do BeautifulRust.
 
-## Medições locais
+## Medições anteriores à migração do executável e das notificações
 
 [Dados brutos](benchmark-rust.csv). Duas execuções de cada versão com perfil sintético sem provedor ativo, em ordem C#, híbrida, híbrida e C#. Cada linha mostra a média simples de duas execuções, original à esquerda e híbrida à direita. CPU em percentual de um núcleo lógico. O teste começa com a Fox dormindo, acorda a Fox, deixa dormir novamente e fecha a tela cheia após carregar 60 mensagens.
 

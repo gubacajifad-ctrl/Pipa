@@ -1,17 +1,17 @@
 ﻿# Mapa técnico da Pipa
 
-Aplicativo Windows x64 em C# e WPF no .NET Framework. O executável usa um ponto de entrada em src/Program.cs. A compilação usa dependências verificadas por SHA-256, isoladas em .cache. Os arquivos de distribuição ficam em dist. Dados de uso e testes ficam fora dos pacotes.
+Aplicativo Windows x64 com entrada em native/src/main.rs. O executável Rust carrega a interface WPF de Pipa.UI.dll no mesmo processo pelo .NET Framework. A compilação usa dependências verificadas por SHA-256, isoladas em .cache. Os arquivos de distribuição ficam em dist. Dados de uso e testes ficam fora dos pacotes.
 
 | Área | Entradas e responsabilidades |
 |---|---|
-| Processo | Program.cs seleciona interface, protocolo da agenda ou worker de plugin. Instância única por sessão. |
-| Apresentação | Fox.cs e Fox.xaml mantêm a barra e o pet. Panel.xaml é carregado sob demanda. Studio.cs move os mesmos controles para Studio.xaml. Settings, Navigation, Icons, Approvals e ComputerPanel cuidam da navegação e edição. |
+| Processo | O executável Rust seleciona interface, protocolo da agenda ou worker de plugin. Instância única por sessão. |
+| Apresentação | Fox.cs e Fox.xaml mantêm o pet e o chat compacto. Panel.xaml é carregado sob demanda. Studio.cs move os mesmos controles para Studio.xaml. Settings, Navigation, Icons, Approvals e ComputerPanel cuidam da navegação e edição. |
 | Entrada | Recorder captura áudio e usa Whisper local ou endpoint configurado. Fox.Run trata voz e texto e chama Reply. SpokenTasks interpreta horários locais. |
 | Conversas | LocalStore persiste configuração protegida com DPAPI, substituição atômica e paginação reversa. ChatActions e Conversations controlam arquivos, projetos, fixação e índice. |
 | Modelos | Models define Config. ProviderApi trata HTTP, autenticação e descoberta. Agent prepara pedidos e valida propostas. |
 | Ferramentas | DesktopTools e Interaction roteiam ações com permissões. Planner executa o laço limitado e solicita observações. WindowAction usa acessibilidade e captura da janela escolhida. WorkspaceFiles limita caminhos e operações. |
 | Rede | WebSearch, Reader e Lite implementam pesquisa, leitura HTTP e WebView2 privado. Addons e ExtensionCatalog tratam skills, MCP e plugins Jint. |
-| Agenda | Agenda gerencia formulários, calendário e sinais. WindowsAgenda e NativeAgenda agendam um disparo pelo Windows, processam notificações e ações. A agenda não é uma fila geral. |
+| Agenda | Agenda gerencia formulários, calendário e sinais. WindowsAgenda e native/src/reminders.rs agendam um disparo pelo Windows, processam notificações e ações. A agenda não é uma fila geral. |
 | Verificação | Tests.cs e Perf.cs são entradas alternativas. test_mcp.py é um teste opcional separado. |
 
 ## Caminhos adicionados

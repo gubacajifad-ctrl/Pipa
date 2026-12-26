@@ -520,7 +520,7 @@ partial class Fox {
     LocalStore.file=Path.Combine(LocalStore.storage,"agenda-fixture.dat");
     WindowsAgenda.Active=true;
     if(args[0]=="--agenda-seed"){
-     NativeAgenda.Register();
+     WindowsAgenda.Register();
      var at=DateTime.Now.AddMinutes(1);
      var c=new Config{localOnly=true};
      foreach(string name in new[]{"Teste • Água & café","Teste • Agenda"})c.items.Add(Agenda.Make(new Proposal{title=name,date=Agenda.Key(at),time=at.ToString("HH:mm"),daily=name.Contains("Água")}));
@@ -553,7 +553,10 @@ partial class Fox {
      Console.Error.WriteLine(spoken+" => "+json.Serialize(plan));
      return plan!=null&&plan.daily&&plan.time=="08:00"&&plan.title=="Tomar água"?0:1;
     }
-    return WindowsAgenda.Command(args);
+    WindowsAgenda.Active=true;
+    if(args[0]=="--agenda-deliver"){WindowsAgenda.Deliver();return 0;}
+    if(args[0]=="--agenda-init")return WindowsAgenda.RegisterAgenda();
+    return args.Length==2&&args[0]=="--agenda-action"?WindowsAgenda.ApplyNotification(args[1]):2;
    }
    if(args[0]=="--mcp-real"){Task.Run(()=>AddonCheck(args[1])).GetAwaiter().GetResult();return 0;}
    if(args[0]=="--mcp-learn"){
