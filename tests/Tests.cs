@@ -324,6 +324,32 @@ partial class Fox {
   Console.Error.WriteLine("MCP: "+output);
   if(!output.Contains("42"))throw new Exception("bad call");
  }
+ // Reference output from the original C# recorder. Never use the live microphone.
+ static void SpeechParity(){
+  int[] levels={0,279,280,900,6000,11000,32768};
+  string[] expected={
+   "54AF2945CB7DC41AA63C9AB1CDA8B705AEB448EFF3B6F3205F187B81509E5B7A",
+   "A232B48ADEC6E6144DAE9943178D63D860237D4FF5D5ED2A3AE0F679C7FD9957",
+   "CFA15BB06AA0663206A3D85D259EA21A0EDEC9CE10A838FD8D78A13C7C03829F",
+   "573214C2058778A1F9FC6459EC699407CEF168F22732CD294150DB1D46F56354",
+   "D452E036AA8BC4C95B5389A7391A56887AFFCC03FE80B23EED233884FB303B08",
+   "6688041F65BA4D03D3844403C4EE42E1A1D305246A69004D70102879777C322E",
+   "88F9AE83DE741D7D2F728ED2748A813D5CEA15CD1413C251870A938842B25C79"
+  };
+  string path=LocalStore.Scratch(".wav");
+  try{
+   for(int n=0;n<levels.Length;n++){
+    using(var w=new BinaryWriter(File.Create(path))){
+     w.Write(new byte[12]);w.Write(0x61746164);w.Write(100000);
+     for(int i=0;i<50000;i++)w.Write((short)(i>13000&&i<27000?-levels[n]:0));
+    }
+    if(Recorder.PrepareSpeech(path)!=(n>=2))throw new Exception("Speech gate "+n);
+    using(var sha=System.Security.Cryptography.SHA256.Create()){
+     if(BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-","")!=expected[n])throw new Exception("PCM mismatch "+n);
+    }
+   }
+  }finally{File.Delete(path);}
+ }
  static async Task PluginCheck(){
   var a=Addon.Package(bundle);var c=new Config();c.addons.Add(a);var token=System.Threading.CancellationToken.None;
   if(await a.Execute(c,"Meu texto",false,false,d=>false,token)!="Operação cancelada.")throw new Exception("consent");
@@ -682,6 +708,10 @@ partial class Fox {
     LocalStore.file=Path.Combine(LocalStore.storage,"check-"+token.ToString("N")+".dat");
     if(args[0]=="--test-write"){
      var check=new Fox();LocalStore.Persist(new Config{model="first"});
+     var old=ProtectedData.Protect(Encoding.UTF8.GetBytes("Uação de teste"),null,DataProtectionScope.CurrentUser);
+     if(LocalStore.DecodeChat(Convert.ToBase64String(old))!="Uação de teste")return 211;
+     File.WriteAllBytes(LocalStore.file,old);
+     if(LocalStore.ReadSettings(LocalStore.file)!="Uação de teste")return 212;
      LocalStore.Persist(new Config{model="second",key=token.ToString()});
      LocalStore.AppendChat("Olá, Pipa!\nTeste",true);
      LocalStore.AppendChat("Oi! Como posso ajudar?",false);return 0;
@@ -690,6 +720,7 @@ partial class Fox {
     var lines=File.ReadAllLines(LocalStore.LogFile);
     File.Delete(LocalStore.file);File.Delete(LocalStore.LogFile);
     if(lines.Length!=2||LocalStore.DecodeChat(lines[0])!="UOlá, Pipa!\nTeste"||LocalStore.DecodeChat(lines[1])!="POi! Como posso ajudar?")return 20;
+    if(Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(lines[1]),null,DataProtectionScope.CurrentUser))!="POi! Como posso ajudar?")return 214;
     return result.model=="second"&&result.key==token.ToString()?0:17;
    }
    if(args.Length>0&&args[0]=="--studio-test"){
@@ -971,7 +1002,7 @@ partial class Fox {
      try{Agent.Response(mock,false);return 40;}catch(ArgumentException){}
      config.nativeTools=true;
      if(!json.Serialize(Agent.Request(config,"crie uma tarefa",new List<object>())).Contains("propose_tasks"))return 41;
-     TestComputer();TestAgentServices();Task.Run(()=>PluginCheck()).GetAwaiter().GetResult();
+     SpeechParity();TestComputer();TestAgentServices();Task.Run(()=>PluginCheck()).GetAwaiter().GetResult();
      if(!TestDiscovery())return 12;
      string silent=LocalStore.Scratch(".wav");
      try{
@@ -1005,6 +1036,12 @@ partial class Fox {
      var timeline=new Config();var routine=Agenda.Make(voice1);timeline.items.Add(routine);
      routine.SetDone("2026-12-24",true);
      if(WindowsAgenda.Upcoming(timeline,sampleTime).Single().At!=new DateTime(2026,12,25,8,0,0))return 113;
+     routine.snoozeDay="2026-12-25";routine.snooze="202612251015";
+     var alarms=WindowsAgenda.Upcoming(timeline,sampleTime).ToList();
+     if(alarms.Count!=2||alarms[0].At!=new DateTime(2026,12,25,10,15,0)||alarms[1].At!=new DateTime(2026,12,26,8,0,0))throw new Exception("Snooze parity");
+     var once=new Config();once.items.Add(Agenda.Make(voice2));
+     var exact=new DateTime(2026,12,24,15,30,0);
+     if(WindowsAgenda.Upcoming(once,exact).Single().At!=exact||WindowsAgenda.Upcoming(once,exact.AddTicks(1)).Any())throw new Exception("Reminder boundary");
      timeline.reminders=false;if(WindowsAgenda.Upcoming(timeline,sampleTime).Any())return 114;
      var legacyItem=json.Deserialize<Item>("{\"title\":\"Ler\",\"done\":true}");
      if(!legacyItem.On(Agenda.Today)||!legacyItem.Finished(Agenda.Today))return 108;

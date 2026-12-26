@@ -13,3 +13,4 @@ dist/
 .vs/
 __pycache__/
 .env
+native/target/

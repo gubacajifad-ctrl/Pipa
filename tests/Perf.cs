@@ -8,6 +8,9 @@ using System.Windows.Threading;
 using System.Globalization;
 partial class Fox {
  [STAThread] static int Main(string[] args){
+  LocalStore.file=System.IO.Path.Combine(LocalStore.storage,"benchmark.dat");
+  System.IO.Directory.CreateDirectory(LocalStore.storage);
+  LocalStore.Persist(new Config{reminders=false});
   var fox=new Fox();
   int exit=1;
   Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(async delegate{

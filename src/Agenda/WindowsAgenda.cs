@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
@@ -30,6 +30,12 @@ internal static class WindowsAgenda {
   public string Day;
   public DateTime At;
  }
+ [System.Runtime.InteropServices.DllImport("pipa_core.dll")]
+ static extern long pipa_next(long start,long from,int daily,int done,int[] skip,int count);
+ static int DayIndex(string day){
+  DateTime value;
+  return DateTime.TryParseExact(day,"yyyy-MM-dd",inv,DateTimeStyles.None,out value)?(int)(value.Ticks/TimeSpan.TicksPerDay):-1;
+ }
  internal static IEnumerable<Due> Upcoming(Config cfg,DateTime from){
   if(!cfg.reminders)yield break;
   foreach(var i in cfg.items){
@@ -40,12 +46,17 @@ internal static class WindowsAgenda {
     var later=ReadStamp(i.snooze);
     if(later>=from)yield return new Due{Item=i,Day=i.snoozeDay,At=later};
    }
-   if(i.daily&&start.Date<from.Date)start=from.Date+start.TimeOfDay;
-   while(start<from||i.Finished(Agenda.Key(start))||i.snoozeDay==Agenda.Key(start)){
-    if(!i.daily||start.Date==DateTime.MaxValue.Date){start=DateTime.MinValue;break;}
-    start=start.AddDays(1);
+   int[] skip=null;
+   if(i.daily&&i.completed.Count!=0||!string.IsNullOrEmpty(i.snoozeDay)){
+    var days=i.daily?i.completed.Select(DayIndex).ToList():new List<int>();
+    if(!string.IsNullOrEmpty(i.snoozeDay))days.Add(DayIndex(i.snoozeDay));
+    skip=days.ToArray();
    }
-   if(start!=DateTime.MinValue)yield return new Due{Item=i,Day=Agenda.Key(start),At=start};
+   long next=pipa_next(start.Ticks,from.Ticks,i.daily?1:0,i.done?1:0,skip,skip==null?0:skip.Length);
+   if(next>=0){
+    var at=new DateTime(next,i.daily&&start.Date<from.Date?from.Kind:start.Kind);
+    yield return new Due{Item=i,Day=Agenda.Key(at),At=at};
+   }
   }
  }
  static string Marker(Due d){return Path.Combine(folder,d.Item.id+"."+Stamp(d.At)+".sent");}

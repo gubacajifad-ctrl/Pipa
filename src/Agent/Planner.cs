@@ -1,4 +1,5 @@
-﻿using System;
+﻿using System.Runtime.InteropServices;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -29,38 +30,43 @@ internal sealed class Decision {
 }
 
 internal static class Planner {
- internal const int Max=12;
+ enum Step { Execute,VerifyAfter,Finished,TooMany,NoRoom,Duplicate,Invalid }
+ [DllImport("pipa_core.dll")] static extern IntPtr pipa_plan_new(int verify);
+ [DllImport("pipa_core.dll")] static extern void pipa_plan_free(IntPtr plan);
+ [DllImport("pipa_core.dll")] static extern int pipa_missing(IntPtr plan);
+ [DllImport("pipa_core.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+ static extern Step pipa_decide(IntPtr plan,string action,int n,string arg,int m);
  internal static async Task<string> Run(Func<int,string,Task<string>> think,Func<Decision,int,Task<string>> act,CancellationToken token,bool verify=false){
   var trace=new List<string>();
-  int misses=0;
+  var plan=pipa_plan_new(verify?1:0);
+  try{
   bool verifyNext=false;
-  var counts=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
-  for(int i=1;i<=Max+1;i++){
+  for(int i=1;;i++){
    token.ThrowIfCancellationRequested();
-   var next=verifyNext&&i<=Max?new Decision{Action="screen",Arg=""}:Decision.Parse(await think(i,string.Join("\n",trace)));
-   verifyNext=verify&&(next.Action=="mouse"||next.Action=="keyboard");
-   if(verifyNext&&i==Max)return "Parei antes da última entrada porque faltaria uma etapa para conferir o resultado.";
+   var next=verifyNext?new Decision{Action="screen",Arg=""}:Decision.Parse(await think(i,string.Join("\n",trace)));
    token.ThrowIfCancellationRequested();
-   if(next.Action=="finish")return next.Arg;
-   if(i>Max)return "Parei no limite de 12 etapas. O objetivo pode estar incompleto.";
-   string key=next.Action+" "+next.Arg.Trim();
-   int count;counts.TryGetValue(key,out count);
-   if((next.Action=="open"||next.Action=="keyboard"||next.Action=="tasks"||next.Action=="extension"||next.Action=="skill")&&count>0||next.Action=="mouse"&&count>=2||next.Action=="browse"&&count>=2)
-    return "Parei para não repetir uma ação. Confira o resultado na janela.";
-   counts[key]=count+1;
+   var step=pipa_decide(plan,next.Action,next.Action.Length,next.Arg,next.Arg.Length);
+   switch(step){
+    case Step.Finished:return next.Arg;
+    case Step.NoRoom:return "Parei antes da última entrada porque faltaria uma etapa para conferir o resultado.";
+    case Step.TooMany:return "Parei no limite de 12 etapas. O objetivo pode estar incompleto.";
+    case Step.Duplicate:return "Parei para não repetir uma ação. Confira o resultado na janela.";
+    case Step.VerifyAfter:case Step.Execute:break;
+    default:throw new ArgumentException("Etapa desconhecida ou inválida.");
+   }
+   verifyNext=step==Step.VerifyAfter;
    string result;
    try{result=await act(next,i);}
    catch(MissingControl ex){
-    if(!verify||++misses>2)return ex.Message;
+    if(pipa_missing(plan)==0)return ex.Message;
     result="Não executado. "+ex.Message+" Reavalie a imagem e escolha outra ação ou peça ajuda.";
-    counts.Remove(key);
    }
    token.ThrowIfCancellationRequested();
    if(result.StartsWith("Ação bloqueada")||result.StartsWith("Operação cancelada")||result.StartsWith("Exemplo:"))return result;
    trace.Add(i+". "+next.Action+" "+next.Arg.Substring(0,Math.Min(150,next.Arg.Length))+" → "+result.Substring(0,Math.Min(5700,result.Length)));
    if(trace.Count>2&&trace[trace.Count-3].Length>550)trace[trace.Count-3]=trace[trace.Count-3].Substring(0,550);
   }
-  throw new InvalidOperationException();
+  }finally{pipa_plan_free(plan);}
  }
 }
 

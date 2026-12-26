@@ -1,0 +1,17 @@
+[package]
+name = "pipa_core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+base64 = "0.23.1"
+windows-sys = { version = "0.52.0", features = ["Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_Foundation"] }
+
+[lib]
+crate-type = ["cdylib","rlib"]
+
+[profile.release]
+lto = true
+strip = true
+panic = "abort"
+

@@ -40,6 +40,9 @@ partial class Fox {
  readonly System.Diagnostics.Stopwatch animationClock=System.Diagnostics.Stopwatch.StartNew();
  int tick{get{return (int)(animationClock.ElapsedMilliseconds/100);}}
  int rise,awakeUntil;
+ [StructLayout(LayoutKind.Sequential)]
+ struct Animation {internal int previous,nap,rise,frame,delayMs;}
+ [DllImport("pipa_core.dll")] static extern void pipa_advance(ref Animation animation,int tick,int active,int recording);
  DispatcherTimer animationTimer;
  static readonly TimeSpan normal=TimeSpan.FromMilliseconds(100);
  int awake {
@@ -620,32 +623,25 @@ partial class Fox {
   w.MaxHeight=area.Height;w.UseLayoutRounding=true;w.SnapsToDevicePixels=true;w.Width=Math.Min(450,area.Width-12);w.Left=area.Left+(area.Width-w.Width)/2;
   var fox=Get<Canvas>("fox");
 
-  var asleep=TimeSpan.FromMilliseconds(650);
-  var watching=TimeSpan.FromMilliseconds(200);
-  int napFrame=0;
+  var animation=new Animation{previous=tick};
   var timer=animationTimer=new DispatcherTimer{Interval=normal};
 
   fox.MouseEnter+=delegate{if(!timer.IsEnabled&&rise==0)ResumeFrames();};
   var panel=Get<Border>("panel");
 
-  int previousFrame=tick;
   Art.Draw(fox,0,0,false);
   timer.Tick+=delegate{
-   int previous=previousFrame;
-   previousFrame=tick;
-
-   bool active=ready&&(busy||recording||reading!=null||tick<awake||panel.IsVisible);
-   if(previous/2!=tick/2)rise=Math.Max(0,Math.Min(4,rise+(active?1:-1)));
-   bool idle=!active&&rise==0;
-   var interval=idle?asleep:active&&rise==4&&!recording?watching:normal;
-   if(timer.Interval!=interval){
-    timer.Interval=interval;
-    if(idle){napFrame=0;ReclaimAfterClose();}
+   int now=tick;
+   bool active=ready&&(busy||recording||reading!=null||now<awake||panel.IsVisible);
+   pipa_advance(ref animation,now,active?1:0,recording?1:0);
+   rise=animation.rise;
+   if(animation.delayMs==0)timer.Stop();
+   else if(timer.Interval.TotalMilliseconds!=animation.delayMs){
+    timer.Interval=TimeSpan.FromMilliseconds(animation.delayMs);
+    if(!active&&rise==0)ReclaimAfterClose();
    }
    var state=recording?PetState.Listening:busy?activity:reading!=null?(reading.kind=="project"?PetState.Work:PetState.Research):tick<reactionUntil?activity:PetState.Rest;
-   Art.Draw(fox,idle?4+12*napFrame++:tick,rise,recording,state);
-   // A short settling animation, then no scheduled redraws until an event.
-   if(idle&&napFrame>=4)timer.Stop();
+   Art.Draw(fox,animation.frame,rise,recording,state);
   };
   var pet=Get<Canvas>("pet");
   ((StackPanel)w.Content).Children.Remove(pet);

@@ -4,6 +4,7 @@ Para instalar o aplicativo, use os [arquivos publicados](https://github.com/guba
 
 ## Ambiente
 
+- Rust x64 com Cargo (edição 2024, testado com Rust 1.99.1 no alvo x86_64-pc-windows-gnu). O build inclui pipa_core.dll junto ao Pipa.exe. O usuário final não precisa do Rust.
 - Windows 10 ou 11 x64, PowerShell 7 e .NET Framework 4.8 com compilador C# e metadados do Windows.
 - Git e GitHub CLI autenticado com permissão de publicação para enviar uma versão.
 - Sessão gráfica do Windows para os testes WPF. Prefira um perfil de testes limpo. Feche a Pipa antes do teste de instalação.

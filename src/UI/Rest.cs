@@ -93,6 +93,8 @@ partial class Fox {
      studio.Content=null;
      NameScope.SetNameScope(studio,null);
      studio=null;navigation.Clear();
+     // A full studio teardown releases a large visual tree even after a recent nap.
+     lastRelease=-60000;
     }
     finally{closing=false;}
    }

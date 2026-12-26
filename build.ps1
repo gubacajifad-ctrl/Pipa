@@ -16,6 +16,12 @@ if(!(Test-Path $zip)){Invoke-WebRequest 'https://github.com/gubacajifad-ctrl/Pip
 if((Get-FileHash $zip).Hash -ne '839ce99f6bcf970732c9d076de38c1ede6f53ca76c43dac591a63513463fecfa'){throw 'Pacote base incorreto'}
 Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force
 Copy-Item assets\Pipa.ico -Destination $dest -Force
+$rustTarget=Join-Path $PSScriptRoot 'native/target'
+& cargo test --target-dir $rustTarget --locked --manifest-path native/Cargo.toml
+if($LASTEXITCODE){throw 'Testes Rust falharam'}
+& cargo build --target-dir $rustTarget --locked --release --manifest-path native/Cargo.toml
+if($LASTEXITCODE){throw 'Falha no núcleo Rust'}
+Copy-Item native/target/release/pipa_core.dll -Destination $dest -Force
 $files=@(Get-ChildItem .\src -Filter *.cs -Recurse -File|Where-Object Name -ne 'Program.cs'|ForEach-Object FullName)
 $log=Join-Path $cache 'tests.log'
 if($MeasureOnly){
@@ -39,7 +45,7 @@ Build-Pipa src\Program.cs "$dest\Pipa.exe"
 $payload=Join-Path $cache 'payload'
 $archive=[IO.Compression.ZipFile]::OpenRead($zip)
 try{
- $names=@($archive.Entries.FullName)
+ $names=@($archive.Entries.FullName)+@('pipa_core.dll')
  foreach($name in $names){
   $file=Join-Path $payload $name
   $null=New-Item -ItemType Directory -Force -Path (Split-Path $file)
