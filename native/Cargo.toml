@@ -14,4 +14,3 @@ crate-type = ["cdylib","rlib"]
 lto = true
 strip = true
 panic = "abort"
-

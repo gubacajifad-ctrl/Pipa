@@ -15,7 +15,37 @@ use windows_sys::Win32::{
     Storage::FileSystem::{MoveFileW, ReplaceFileW},
 };
 
-fn dpapi(data: &[u8], seal: bool) -> io::Result<Vec<u8>> {
+// Borrow the Windows allocation until its consumer finishes, including on I/O errors.
+struct ProtectedBuffer {
+    raw: CRYPT_INTEGER_BLOB,
+    plaintext: bool,
+}
+impl ProtectedBuffer {
+    fn bytes(&self) -> &[u8] {
+        if self.raw.pbData.is_null() {
+            return &[];
+        }
+        // The only constructor takes ownership of a successful DPAPI result.
+        unsafe { std::slice::from_raw_parts(self.raw.pbData, self.raw.cbData as usize) }
+    }
+}
+impl Drop for ProtectedBuffer {
+    fn drop(&mut self) {
+        if self.raw.pbData.is_null() {
+            return;
+        }
+        // Plaintext must not survive release. Windows requires LocalFree for both paths.
+        unsafe {
+            if self.plaintext {
+                for i in 0..self.raw.cbData as usize {
+                    self.raw.pbData.add(i).write_volatile(0);
+                }
+            }
+            LocalFree(self.raw.pbData.cast());
+        }
+    }
+}
+fn dpapi(data: &[u8], seal: bool) -> io::Result<ProtectedBuffer> {
     let input = CRYPT_INTEGER_BLOB {
         cbData: data
             .len()
@@ -53,16 +83,10 @@ fn dpapi(data: &[u8], seal: bool) -> io::Result<Vec<u8>> {
         if success == 0 {
             return Err(io::Error::last_os_error());
         }
-        let mut bytes = Vec::new();
-        if !output.pbData.is_null() {
-            let buf = std::slice::from_raw_parts_mut(output.pbData, output.cbData as usize);
-            bytes.extend_from_slice(buf);
-            for v in buf {
-                std::ptr::write_volatile(v, 0);
-            }
-            LocalFree(output.pbData.cast());
-        }
-        Ok(bytes)
+        Ok(ProtectedBuffer {
+            raw: output,
+            plaintext: !seal,
+        })
     }
 }
 fn wide(p: &Path) -> Vec<u16> {
@@ -72,7 +96,7 @@ fn persist(path: &Path, temp: &Path, data: &[u8]) -> io::Result<()> {
     let encrypted = dpapi(data, true)?;
     let mut f = File::create_new(temp)?;
     let result = (|| {
-        f.write_all(&encrypted)?;
+        f.write_all(encrypted.bytes())?;
         f.sync_all()?;
         drop(f);
         if path.try_exists()? {
@@ -188,10 +212,10 @@ unsafe extern "C" fn pipa_store(
     };
     let run = || -> io::Result<i64> {
         match op {
-            0 => emit(sink, &dpapi(&fs::read(file)?, false)?),
+            0 => emit(sink, dpapi(&fs::read(file)?, false)?.bytes()),
             1 if !tmp.is_null() => persist(&file, &path_of(tmp, m), bytes)?,
             2 => {
-                let mut line = BASE64_STANDARD.encode(dpapi(bytes, true)?);
+                let mut line = BASE64_STANDARD.encode(dpapi(bytes, true)?.bytes());
                 line.push_str("\r\n");
                 OpenOptions::new()
                     .create(true)
@@ -203,7 +227,7 @@ unsafe extern "C" fn pipa_store(
                 let encrypted = BASE64_STANDARD
                     .decode(bytes)
                     .map_err(|_| io::ErrorKind::InvalidData)?;
-                emit(sink, &dpapi(&encrypted, false)?);
+                emit(sink, dpapi(&encrypted, false)?.bytes());
             }
             4 if count > 0 => {
                 return page(&mut File::open(file)?, cursor, count as usize, |line| {
@@ -235,7 +259,7 @@ fn pages_cross_blocks() {
 fn local_roundtrip() {
     let secret = "Fox · teste".as_bytes();
     let encoded = dpapi(secret, true).unwrap();
-    assert_ne!(secret, &encoded[..]);
-    assert_eq!(dpapi(&encoded, false).unwrap(), secret);
+    assert_ne!(secret, encoded.bytes());
+    assert_eq!(dpapi(encoded.bytes(), false).unwrap().bytes(), secret);
     assert!(dpapi(b"invalid", false).is_err());
 }

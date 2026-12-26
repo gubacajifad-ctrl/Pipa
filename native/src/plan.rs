@@ -1,6 +1,5 @@
 // The host supplies parsed requests and performs permission checks before executing.
 // One plan lives for one goal. Never retain results after the goal ends.
-use std::collections::HashMap;
 const MAX: usize = 12;
 #[derive(Default)]
 struct Plan {
@@ -8,8 +7,8 @@ struct Plan {
     check_screen: bool,
     steps: usize,
     misses: usize,
-    seen: HashMap<String, u8>,
-    last: String,
+    seen: Vec<String>,
+    tracked: bool,
 }
 #[repr(i32)]
 #[derive(Debug, PartialEq)]
@@ -44,12 +43,19 @@ impl Plan {
         if self.check_screen && self.steps == MAX {
             return Step::NoRoom;
         }
-        self.last = format!("{} {}", action, arg.trim().to_uppercase());
-        let count = self.seen.entry(self.last.clone()).or_default();
-        if *count >= max {
+        // At most 12 steps. Keep only repeat-sensitive actions, no hash table.
+        self.tracked = !matches!(action, "screen" | "link");
+        if !self.tracked {
+            return Step::Execute;
+        }
+        let mut key = String::with_capacity(action.len() + 1 + arg.len());
+        key.push_str(action);
+        key.push(' ');
+        key.extend(arg.trim().chars().flat_map(char::to_uppercase));
+        if self.seen.iter().filter(|x| **x == key).count() >= usize::from(max) {
             return Step::Duplicate;
         }
-        *count += 1;
+        self.seen.push(key);
         if self.check_screen {
             Step::VerifyAfter
         } else {
@@ -58,7 +64,11 @@ impl Plan {
     }
     fn missing(&mut self) -> bool {
         self.misses += 1;
-        self.seen.remove(&self.last);
+        if self.tracked
+            && let Some(last) = self.seen.pop()
+        {
+            self.seen.retain(|s| s != &last);
+        }
         self.verify && self.misses <= 2
     }
 }
@@ -133,4 +143,16 @@ fn bounded_retries() {
         assert_eq!(p.decide("screen", ""), Step::Execute);
     }
     assert_eq!(p.decide("unknown", ""), Step::Invalid);
+}
+
+#[test]
+fn missing_screen_does_not_forget_a_previous_action() {
+    let mut p = Plan {
+        verify: true,
+        ..Default::default()
+    };
+    assert_eq!(p.decide("open", "editor"), Step::Execute);
+    assert_eq!(p.decide("screen", ""), Step::Execute);
+    assert!(p.missing());
+    assert_eq!(p.decide("open", "editor"), Step::Duplicate);
 }

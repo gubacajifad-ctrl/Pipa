@@ -31,7 +31,7 @@ internal static class WindowsAgenda {
   public DateTime At;
  }
  [System.Runtime.InteropServices.DllImport("pipa_core.dll")]
- static extern long pipa_next(long start,long from,int daily,int done,int[] skip,int count);
+ static extern long pipa_next(long start,long from,int daily,int done,[System.Runtime.InteropServices.In, System.Runtime.InteropServices.Out] int[] skip,int count);
  static int DayIndex(string day){
   DateTime value;
   return DateTime.TryParseExact(day,"yyyy-MM-dd",inv,DateTimeStyles.None,out value)?(int)(value.Ticks/TimeSpan.TicksPerDay):-1;
@@ -48,9 +48,10 @@ internal static class WindowsAgenda {
    }
    int[] skip=null;
    if(i.daily&&i.completed.Count!=0||!string.IsNullOrEmpty(i.snoozeDay)){
-    var days=i.daily?i.completed.Select(DayIndex).ToList():new List<int>();
-    if(!string.IsNullOrEmpty(i.snoozeDay))days.Add(DayIndex(i.snoozeDay));
-    skip=days.ToArray();
+    int n=i.daily?i.completed.Count:0;
+    skip=new int[n+(string.IsNullOrEmpty(i.snoozeDay)?0:1)];
+    for(int k=0;k<n;k++)skip[k]=DayIndex(i.completed[k]);
+    if(n<skip.Length)skip[n]=DayIndex(i.snoozeDay);
    }
    long next=pipa_next(start.Ticks,from.Ticks,i.daily?1:0,i.done?1:0,skip,skip==null?0:skip.Length);
    if(next>=0){

@@ -22,7 +22,7 @@ internal static class LocalStore {
   var next=pipa_store(op,path,(UIntPtr)path.Length,temp,(UIntPtr)(temp==null?0:temp.Length),bytes,(UIntPtr)(bytes==null?0:bytes.Length),cursor,count,(ptr,len)=>{
    var data=new byte[len];
    if(len>0)Marshal.Copy(ptr,data,0,len);
-   accept(Encoding.UTF8.GetString(data));
+   try{accept(Encoding.UTF8.GetString(data));}finally{Array.Clear(data,0,len);}
   });
   if(next<0)throw new IOException("Não foi possível acessar os dados locais da Pipa. Confira o arquivo e as permissões da conta do Windows.");
   return next;
