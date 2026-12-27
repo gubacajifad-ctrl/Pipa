@@ -1043,16 +1043,7 @@ partial class Fox {
         voice2==null||voice2.title!="Ligar para a Ana"||voice2.date!="2026-12-24"||voice2.time!="15:30"||
         voice3==null||voice3.time!="14:50"||voice3.title!="Desligar o forno")return 111;
      if(SpokenTasks.Parse("O que é um lembrete?",sampleTime)!=null||SpokenTasks.Parse("Me lembre de estudar às 25:00",sampleTime)!=null)return 112;
-     var timeline=new Config();var routine=Agenda.Make(voice1);timeline.items.Add(routine);
-     routine.SetDone("2026-12-24",true);
-     if(WindowsAgenda.Upcoming(timeline,sampleTime).Single().At!=new DateTime(2026,12,25,8,0,0))return 113;
-     routine.snoozeDay="2026-12-25";routine.snooze="202612251015";
-     var alarms=WindowsAgenda.Upcoming(timeline,sampleTime).ToList();
-     if(alarms.Count!=2||alarms[0].At!=new DateTime(2026,12,25,10,15,0)||alarms[1].At!=new DateTime(2026,12,26,8,0,0))throw new Exception("Snooze parity");
-     var once=new Config();once.items.Add(Agenda.Make(voice2));
-     var exact=new DateTime(2026,12,24,15,30,0);
-     if(WindowsAgenda.Upcoming(once,exact).Single().At!=exact||WindowsAgenda.Upcoming(once,exact.AddTicks(1)).Any())throw new Exception("Reminder boundary");
-     timeline.reminders=false;if(WindowsAgenda.Upcoming(timeline,sampleTime).Any())return 114;
+     // Calendar, snooze and tick boundary cases live in scheduler.rs and agenda.rs.
      var legacyItem=json.Deserialize<Item>("{\"title\":\"Ler\",\"done\":true}");
      if(!legacyItem.On(Agenda.Today)||!legacyItem.Finished(Agenda.Today))return 108;
      foreach(string bad in new[]{"25:61","00:60","24:00"})try{Agenda.CheckTime(bad);return 109;}catch(ArgumentException){}

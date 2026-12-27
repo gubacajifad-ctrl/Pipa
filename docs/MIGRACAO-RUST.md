@@ -4,6 +4,9 @@ A versão 1.2.0 combina janelas Win32 nativas e controles WPF no Windows x64. O 
 
 ## Componentes migrados nesta etapa
 
+- O lançador chama o núcleo Rust para registrar a agenda, entregar notificações e processar os botões de adiar e concluir, sem iniciar o CLR. Abrir a janela da agenda ainda requer WPF. O teste de instalação afasta temporariamente a DLL da interface na cópia de teste e verifica o registro e a rejeição de uma ação inválida.
+- O programa, instalador e desinstalador recebem os recursos de versão diretamente do pacote Cargo do núcleo. A compilação de metadados não usa mais AssemblyInfo.cs ou os recursos da DLL do WPF.
+
 - O instalador e o desinstalador usam Win32 em Rust, com distribuição por usuário. O pacote instalado ainda contém o hospedeiro da interface WPF.
 - O teste de quadros usa o digest da referência WPF. A medição em Rust cobre o desenho dos pixels, sem o custo do Canvas.
 - O núcleo agent.rs monta as instruções, limita as ferramentas oferecidas à IA e seleciona os modelos principal e reserva. tasks.rs valida as propostas e gera a nova lista de tarefas. A interface persiste a lista e restaura o estado anterior em caso de falha.
@@ -19,7 +22,7 @@ A versão 1.2.0 combina janelas Win32 nativas e controles WPF no Windows x64. O 
 
 | Módulo nativo | O que está no Rust | O que permanece no hospedeiro .NET ou em dependências externas |
 |---|---|---|
-| main | Entrada, instância única, protocolo e seleção do serviço | PipaBridge liga o CLR à janela e aos serviços ainda gerenciados |
+| main | Entrada, instância única, protocolo e seleção do serviço | PipaBridge liga o CLR à janela e ao worker de plugins |
 | interface e speech | Recursos XAML e ícones incorporados, limites de arraste, janela Win32 do balão, texto, rolagem e seta | Temporizador de exibição, chat compacto, tela cheia e formulários WPF |
 | chat e context | Respostas imediatas, cálculo decimal, perguntas curtas, classificação de memórias, limite do histórico e leitura protegida em lote | Normalização, isolamento por projeto, data e hora locais, cartões, cópia e links |
 | settings | Validação do provedor, seleção dos modelos mantidos, duração, tamanho da fonte e intervalos de silêncio | Captura dos valores, perfis, permissões, serialização e apresentação |
@@ -30,7 +33,7 @@ A versão 1.2.0 combina janelas Win32 nativas e controles WPF no Windows x64. O 
 | provider | Sessão WinHTTP, autenticação, transferência de JSON e áudio, descoberta de IDs e otimização da NVIDIA | Composição de solicitações, interpretação das respostas, seleção de modelos e contabilidade |
 | audio | Comandos MCI, PCM, corte de silêncio, ganho e processo Whisper | Seleção do serviço, temporários e decodificação pelo Whisper externo |
 | spoken | Interpretação de lembretes por voz, horários relativos, recorrência diária e resumo do dia | Transcrição de entrada, conversão da data local, confirmação e persistência |
-| agenda | Próxima ocorrência, dias concluídos ou adiados, registro de protocolo, agendador do Windows e notificações | Datas, armazenamento de tarefas e formulário |
+| agenda e scheduler | Ocorrências, protocolo, agendador do Windows, notificações e alterações persistidas pelos botões | Formulário e sincronização da janela com a agenda |
 | plan | Limite de etapas, repetições e verificação depois de entrada | Comunicação com o modelo, JSON, permissões, ferramentas e cancelamento |
 | store | DPAPI por usuário, substituição de configurações, registros protegidos e paginação reversa | Serialização JSON, compatibilidade de perfis, formulários e apresentação |
 

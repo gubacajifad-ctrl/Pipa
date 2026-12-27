@@ -16,3 +16,5 @@ mod store;
 mod visual;
 mod agent;
 mod tasks;
+mod identity;
+mod scheduler;

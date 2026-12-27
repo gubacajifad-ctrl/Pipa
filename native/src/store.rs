@@ -93,7 +93,12 @@ fn dpapi(data: &[u8], seal: bool) -> io::Result<ProtectedBuffer> {
 fn wide(p: &Path) -> Vec<u16> {
     p.as_os_str().encode_wide().chain([0]).collect()
 }
-fn persist(path: &Path, temp: &Path, data: &[u8]) -> io::Result<()> {
+pub(crate) fn read_config(path: &Path) -> io::Result<serde_json::Value> {
+    Ok(serde_json::from_slice(
+        dpapi(&fs::read(path)?, false)?.bytes(),
+    )?)
+}
+pub(crate) fn persist(path: &Path, temp: &Path, data: &[u8]) -> io::Result<()> {
     let encrypted = dpapi(data, true)?;
     let mut f = File::create_new(temp)?;
     let result = (|| {

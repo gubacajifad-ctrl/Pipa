@@ -62,7 +62,7 @@ fn identity(test: bool) -> HSTRING {
     })
 }
 #[unsafe(no_mangle)]
-extern "C" fn pipa_register(test: i32) -> i32 {
+pub(crate) extern "C" fn pipa_register(test: i32) -> i32 {
     in_apartment(|| {
         let test = test != 0;
         let id = identity(test);
@@ -100,7 +100,7 @@ extern "C" fn pipa_register(test: i32) -> i32 {
 }
 /// Safety: both arguments are null-terminated strings borrowed for this call.
 #[unsafe(no_mangle)]
-unsafe extern "C" fn pipa_toast(test: i32, xml: PCWSTR, tag: PCWSTR) -> i32 {
+pub(crate) unsafe extern "C" fn pipa_toast(test: i32, xml: PCWSTR, tag: PCWSTR) -> i32 {
     in_apartment(|| unsafe {
         let doc = XmlDocument::new()?;
         doc.LoadXml(&xml.to_hstring()?)?;
@@ -111,7 +111,7 @@ unsafe extern "C" fn pipa_toast(test: i32, xml: PCWSTR, tag: PCWSTR) -> i32 {
 }
 /// Safety: name is a valid UTF-16 string. Dates are both null or null-terminated.
 #[unsafe(no_mangle)]
-unsafe extern "C" fn pipa_schedule(name: PCWSTR, start: PCWSTR, end: PCWSTR) -> i32 {
+pub(crate) unsafe extern "C" fn pipa_schedule(name: PCWSTR, start: PCWSTR, end: PCWSTR) -> i32 {
     in_apartment(|| unsafe {
         let scheduler: ITaskService = CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER)?;
         let empty = VARIANT::default();

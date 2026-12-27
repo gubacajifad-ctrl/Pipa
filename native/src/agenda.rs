@@ -2,7 +2,7 @@
 const DAY: i64 = 864_000_000_000;
 const LIMIT: i64 = 3652059 * DAY;
 
-fn next(start: i64, from: i64, daily: bool, done: bool, skip: &mut [i32]) -> i64 {
+pub(crate) fn next(start: i64, from: i64, daily: bool, done: bool, skip: &mut [i32]) -> i64 {
     if !(0..LIMIT).contains(&start) || !(0..LIMIT).contains(&from) {
         return -1;
     }
@@ -29,25 +29,6 @@ fn next(start: i64, from: i64, daily: bool, done: bool, skip: &mut [i32]) -> i64
         }
     }
     if t >= LIMIT || t == 0 { -1 } else { t }
-}
-/// Safety: skip exclusively borrows count scratch day numbers or is null for zero.
-#[unsafe(no_mangle)]
-unsafe extern "C" fn pipa_next(
-    start: i64,
-    from: i64,
-    daily: i32,
-    done: i32,
-    skip: *mut i32,
-    count: i32,
-) -> i64 {
-    let days = if count == 0 {
-        &mut [][..]
-    } else if skip.is_null() || count < 0 {
-        return -1;
-    } else {
-        unsafe { std::slice::from_raw_parts_mut(skip, count as usize) }
-    };
-    next(start, from, daily != 0, done != 0, days)
 }
 #[test]
 fn exact_due_and_snooze() {

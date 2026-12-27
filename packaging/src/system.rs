@@ -5,18 +5,11 @@ use std::{
 };
 use windows::{
     Win32::{
-        Foundation::{ERROR_FILE_NOT_FOUND, HLOCAL, LocalFree},
-        Security::{
-            Authorization::ConvertSidToStringSidW, GetTokenInformation, TOKEN_USER, TokenUser,
-        },
-        System::{
-            Com::*,
-            TaskScheduler::*,
-            Threading::{GetCurrentProcess, OpenProcessToken},
-        },
+        Foundation::ERROR_FILE_NOT_FOUND,
+        System::{Com::*, TaskScheduler::*},
         UI::Shell::*,
     },
-    core::{BSTR, GUID, HRESULT, HSTRING, Interface, PWSTR, VARIANT},
+    core::{BSTR, GUID, HRESULT, HSTRING, Interface, VARIANT},
 };
 use windows_sys::Win32::System::Registry::*;
 
@@ -128,33 +121,9 @@ pub fn register(paths: &Paths) -> Result<()> {
         result
     }
 }
-fn sid() -> Result<String> {
-    unsafe {
-        let mut space = [0usize; 128];
-        let mut n = 0;
-        let mut token = windows::Win32::Foundation::HANDLE::default();
-        OpenProcessToken(
-            GetCurrentProcess(),
-            windows::Win32::Security::TOKEN_QUERY,
-            &mut token,
-        )?;
-        let read = GetTokenInformation(
-            token,
-            TokenUser,
-            Some(space.as_mut_ptr().cast()),
-            std::mem::size_of_val(&space) as u32,
-            &mut n,
-        );
-        windows::Win32::Foundation::CloseHandle(token)?;
-        read?;
-        let user = &*space.as_ptr().cast::<TOKEN_USER>();
-        let mut out = PWSTR::null();
-        ConvertSidToStringSidW(user.User.Sid, &mut out)?;
-        let text = out.to_string();
-        LocalFree(HLOCAL(out.0.cast()));
-        Ok(text?)
-    }
-}
+#[path = "../../native/src/identity.rs"]
+mod identity;
+use identity::sid;
 pub fn unregister_agenda(paths: &Paths) -> Result<()> {
     let key = r"Software\Classes\pipa-agenda";
     let mut buf = vec![0u16; 32768];

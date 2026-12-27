@@ -48,17 +48,30 @@ impl Launch {
             _ => Self::Chat,
         }
     }
+}
 
-    fn method(&self) -> (&'static str, &str) {
-        match self {
-            Self::Plugin => ("Plugin", ""),
-            Self::Register => ("Register", ""),
-            Self::Deliver => ("Deliver", ""),
-            Self::Action(uri) => ("Action", uri),
-            Self::Check => ("Window", "check"),
-            Self::Agenda => ("Window", "agenda"),
-            Self::Chat => ("Window", ""),
-        }
+// The app and scheduler use the same Rust DLL. Load it by absolute path
+// without searching the caller's working directory for its dependencies.
+fn agenda(op: i32, uri: &str) -> Result<u32> {
+    use windows::{
+        Win32::System::LibraryLoader::{
+            GetProcAddress, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32,
+            LoadLibraryExW,
+        },
+        core::s,
+    };
+    let path = env::current_exe()?.with_file_name("pipa_core.dll");
+    unsafe {
+        let module = LoadLibraryExW(
+            &HSTRING::from(path.as_os_str()),
+            None,
+            LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32,
+        )?;
+        let entry = GetProcAddress(module, s!("pipa_agenda"))
+            .ok_or_else(windows::core::Error::from_win32)?;
+        let work: unsafe extern "C" fn(i32, i32, *const u8, i32) -> i32 =
+            std::mem::transmute(entry);
+        Ok(u32::try_from(work(op, 0, uri.as_ptr(), uri.len() as i32)).unwrap_or(3))
     }
 }
 
@@ -108,7 +121,15 @@ fn run(mode: &Launch) -> Result<u32> {
         }
     };
     let dll = env::current_exe()?.with_file_name("Pipa.UI.dll");
-    let (method, value) = mode.method();
+    let (method, value) = match mode {
+        Launch::Register => return agenda(0, ""),
+        Launch::Deliver => return agenda(1, ""),
+        Launch::Action(uri) => return agenda(2, uri),
+        Launch::Plugin => ("Plugin", ""),
+        Launch::Check => ("Window", "check"),
+        Launch::Agenda => ("Window", "agenda"),
+        Launch::Chat => ("Window", ""),
+    };
     // WPF needs the calling thread to be an STA. No second process or polling loop.
     unsafe {
         let meta: ICLRMetaHost = CLRCreateInstance(&CLSID_CLRMetaHost)?;

@@ -32,6 +32,18 @@ function Test-PipaLaunch([string]$path){
 try{
  Write-Host "Logs em $work"
  Invoke-Installation $exe 'install'
+ # Confirm notification registration and URI validation without managed assemblies.
+ $ui=Join-Path $dir 'Pipa.UI.dll'
+ $saved=Join-Path $dir 'Pipa.UI.suspended'
+ if(Test-Path $saved){throw 'Há outro teste de agenda nesta pasta.'}
+ Move-Item -LiteralPath $ui -Destination $saved
+ try{
+  foreach($case in @(@('--agenda-init',0),@('--agenda-action pipa-agenda:done-invalid',2))){
+   $p=Start-Process $main -ArgumentList $case[0] -WindowStyle Hidden -PassThru -WorkingDirectory $dir
+   if(!$p.WaitForExit(30000) -or $p.ExitCode -ne $case[1]){throw "Erro na agenda nativa $($case[0])"}
+  }
+ }finally{Move-Item -LiteralPath $saved -Destination $ui}
+ Write-Host 'Agenda sem Pipa.UI.dll OK'
  if(!(Test-Path $reg) -or !(Test-Path $uninstaller)){throw 'Registro do desinstalador'}
  $shell=New-Object -ComObject WScript.Shell
  foreach($link in @($desktop,$start)){
