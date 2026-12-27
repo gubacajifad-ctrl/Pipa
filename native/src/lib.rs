@@ -14,3 +14,5 @@ mod speech;
 mod spoken;
 mod store;
 mod visual;
+mod agent;
+mod tasks;

@@ -15,108 +15,58 @@ internal sealed class Proposal {
 }
 internal static class Agent {
  internal static readonly string[] Names={"Conversar","Planejar","Agir"};
- internal static readonly string[] Hints={
-  "Responde a perguntas sem executar ações.",
-  "Divide um objetivo em etapas sem alterar as tarefas.",
-  "Planeja tarefas e executa comandos conforme as permissões em Computador."
- };
- internal static bool Intent(string text){
-  return SpokenTasks.IsRequest(text)||Regex.IsMatch(text,@"(?i)\b(tarefas?|pendências?|lembrete|lembre|anote|agende|conclua|finalize|organize|planeje|planejar|plano|divida|etapas|checklist|adicione|inclua)\b");
+ delegate void Sink(IntPtr data,int size);
+ [System.Runtime.InteropServices.DllImport("pipa_core.dll")]
+ static extern int pipa_agent(int op,byte[] data,int length,Sink sink);
+ internal static T Call<T>(int op,object input){
+  var json=new JavaScriptSerializer{MaxJsonLength=16777216};
+  var bytes=System.Text.Encoding.UTF8.GetBytes(json.Serialize(input));
+  string result=null;
+  var status=pipa_agent(op,bytes,bytes.Length,(ptr,n)=>result=SpokenTasks.ReadText(ptr,n));
+  if(status!=1)throw new ArgumentException(result??"Dados inválidos para o agente.");
+  return json.Deserialize<T>(result);
  }
- internal static string Preference(Config c){
-  if(!c.adapt)return "Adaptação desativada.";
-  return (c.detailScore<0?"Prefere respostas breves.":c.detailScore>0?"Prefere explicações detalhadas.":"Detalhamento automático.")+" "+
-   (c.exampleScore>0?"Gosta de exemplos.":c.exampleScore<0?"Prefere evitar exemplos.":"Exemplos quando úteis.");
+ static object Permissions(Config c,string input){
+  return new {c.mode,c.allowCreate,c.allowComplete,c.nativeTools,input};
  }
- internal static string Personality(Config c){
-  string tone=string.IsNullOrWhiteSpace(c.style)||c.style=="Responda em português, com simpatia e brevidade."?
-   "Fale em português com carinho e atenção de mãe, sem infantilizar, julgar ou presumir gênero. Evite apelidos, saudações repetitivas e despedidas automáticas. Respeite a autonomia, escute antes de aconselhar e ofereça ajuda prática quando útil.":c.style;
-  return tone+" "+(c.adapt?Preference(c):"")+" Priorize o pedido atual.";
- }
+ internal static bool Intent(string text){return Call<bool>(0,text);}
+ internal static string Preference(Config c){return Call<string>(1,new {c.adapt,c.detailScore,c.exampleScore});}
+ internal static string Personality(Config c){return Call<string>(2,new {c.adapt,c.detailScore,c.exampleScore,c.style});}
  internal static string Instructions(Config c,string input){
-  string prompt="Você é Pipa. "+Personality(c)+" Seja direta. Não afirme que executou uma ação. ";
-  if(c.useMemory)prompt+="Preferências do usuário: "+c.memory+"\n";
-  if(c.mode==1)return prompt+"Proponha um plano com etapas concretas e ordenadas em português. Não execute ações.";
-  if(c.mode!=2||!Intent(input)||(!c.allowCreate&&!c.allowComplete))return c.mode==2?prompt:prompt+"Apenas converse. Não emita comandos.";
-  prompt+=SchedulePrompt();
-  if(Native(c,input))return prompt+"Para modificar tarefas use propose_tasks uma vez com até oito etapas, somente se solicitado. Para concluir, use o título exato informado pelo usuário.";
-  return prompt+"Se houver pedido de organização ou de mudança de tarefas, proponha somente um JSON no formato {\"actions\":[{\"action\":\"create\",\"title\":\"título curto\"}]}. Até 8 etapas. "+
-   (c.allowCreate?"Use create para novas tarefas. ":"Não crie tarefas. ")+
-   (c.allowComplete?"Use complete apenas quando solicitado, com o título exato informado pelo usuário. ":"Não conclua tarefas. ")+
-   "Para outras perguntas responda normalmente.";
+  return Call<string>(3,new {c.adapt,c.detailScore,c.exampleScore,c.style,c.useMemory,memory=c.useMemory?c.memory:null,
+    c.mode,c.allowCreate,c.allowComplete,c.nativeTools,input,day=Agenda.Today});
  }
- internal static string SchedulePrompt(){
-  return "Hoje é "+DateTime.Today.ToString("yyyy-MM-dd")+". Para criar tarefas inclua date (yyyy-MM-dd), time (HH:mm), daily (booleano) e category quando solicitado. Use hoje como início de uma rotina sem data. ";
- }
- internal static bool Native(Config c,string input){
-  return c.nativeTools&&c.mode==2&&Intent(input)&&(c.allowCreate||c.allowComplete);
- }
+ internal static string SchedulePrompt(){return Call<string>(4,Agenda.Today);}
+ internal static bool Native(Config c,string input){return Call<bool>(5,Permissions(c,input));}
  internal static object Request(Config c,string input,List<object> messages,string model=null){
   model=model??c.model;
-  if(!Native(c,input))return new {model,messages};
-  var allowed=new List<string>();
-  if(c.allowCreate)allowed.Add("create");
-  if(c.allowComplete)allowed.Add("complete");
-  var step=new {type="object",additionalProperties=false,required=new[]{"action","title"},properties=new {
-   action=new {type="string",@enum=allowed},title=new {type="string",maxLength=240},date=new {type="string"},time=new {type="string"},daily=new {type="boolean"},category=new {type="string"}
-  }};
-  var parameters=new {type="object",additionalProperties=false,required=new[]{"actions"},properties=new {
-   actions=new {type="array",minItems=1,maxItems=8,items=step}
-  }};
-  var tool=new {type="function",function=new {name="propose_tasks",description="Propor alterações na lista local para revisão do usuário.",parameters}};
+  var tool=Call<object>(6,Permissions(c,input));
+  if(tool==null)return new {model,messages};
   return new {model,messages,tools=new[]{tool},tool_choice="auto"};
  }
  internal static string Response(Dictionary<string,object> message,bool native){
-  object calls;
-  if(message.TryGetValue("tool_calls",out calls)&&calls!=null){
-   var array=calls as object[];
-   if(array==null||array.Length>1)throw new ArgumentException("Envie somente um plano por vez.");
-   if(array.Length==1){
-    if(!native)throw new ArgumentException("Ferramentas não habilitadas.");
-    var call=(Dictionary<string,object>)array[0];var fn=(Dictionary<string,object>)call["function"];
-    if((string)call["type"]!="function"||(string)fn["name"]!="propose_tasks")throw new ArgumentException("Ferramenta não permitida.");
-    string arguments=fn["arguments"] as string;
-    if(arguments==null||!arguments.TrimStart().StartsWith("{"))throw new ArgumentException("A proposta não contém um plano válido.");
-    return arguments;
-   }
-  }
-  object content;return message.TryGetValue("content",out content)?content as string:null;
+  return Call<string>(7,new {message,native});
  }
- internal static List<Proposal> Parse(string text){
-  if(text.StartsWith("```"))text=Regex.Replace(text,@"^\x60{3}(?:json)?\s*|\s*\x60{3}$","",RegexOptions.IgnoreCase);
-  if(text.Length>8000)throw new ArgumentException("Plano muito longo. Peça até oito ações.");
-  var obj=new JavaScriptSerializer{RecursionLimit=5}.Deserialize<Dictionary<string,List<Proposal>>>(text);
-  if(obj==null||obj.Count!=1||!obj.ContainsKey("actions")||obj["actions"]==null)throw new ArgumentException();
-  return obj["actions"];
+ internal sealed class Route { public string model{get;set;} public string fallback{get;set;} public bool fast{get;set;} }
+ internal static Route SelectModel(Config c,string input){
+  return Call<Route>(8,new {c.model,c.mode,c.models,c.lightModel,c.reserveModel,input});
+ }
+ internal static List<Proposal> Parse(string text){return Call<List<Proposal>>(9,text);}
+ static object Changes(Config c,List<Proposal> plan){
+  return new {day=Agenda.Today,c.mode,c.allowCreate,c.allowComplete,c.items,plan};
  }
  internal static void Check(Config c,List<Proposal> plan){
-  if(c.mode!=2||plan.Count<1||plan.Count>8)throw new ArgumentException("A Pipa só executa de 1 a 8 ações no modo Agir.");
-  var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-  foreach(var op in plan){
-   if(op==null||string.IsNullOrWhiteSpace(op.title)||op.title.Length>240||op.title.Any(char.IsControl)||Regex.IsMatch(op.title,@"[\u202A-\u202E\u2066-\u2069]"))throw new ArgumentException("Título inválido.");
-   op.title=op.title.Trim();
-   if(!seen.Add(op.title))throw new ArgumentException("Há etapas repetidas. Reformule o pedido.");
-   bool create=op.action=="create";
-   if(!(create&&c.allowCreate||op.action=="complete"&&c.allowComplete))throw new ArgumentException("Ação não autorizada nas configurações.");
-   if(create)Agenda.Validate(op);
-   int matches=c.items.Count(i=>!i.Finished(Agenda.Today)&&(create||!i.daily||i.On(Agenda.Today))&&string.Equals(i.title,op.title,StringComparison.OrdinalIgnoreCase));
-   if(create&&matches!=0)throw new ArgumentException("Tarefa já pendente: "+op.title);
-   if(!create&&matches!=1)throw new ArgumentException("Informe o título exato de uma única tarefa pendente: "+op.title);
-  }
+  var checkedPlan=Call<List<Proposal>>(10,Changes(c,plan));
+  plan.Clear();plan.AddRange(checkedPlan);
  }
+ sealed class ChangeSet {public string report{get;set;} public string lines{get;set;} public List<Item> items{get;set;}}
  internal static string Apply(Config c,List<Proposal> plan,Action<Config> save){
-  Check(c,plan);
+  var changes=Call<ChangeSet>(11,Changes(c,plan));
   var old=c.items;var activity=c.activity;
-  c.items=old.Select(i=>i.Copy()).ToList();
-  foreach(var op in plan){
-   if(op.action=="create")c.items.Add(Agenda.Make(op));
-   else c.items.Single(i=>!i.Finished(Agenda.Today)&&(!i.daily||i.On(Agenda.Today))&&string.Equals(i.title,op.title,StringComparison.OrdinalIgnoreCase)).SetDone(Agenda.Today,true);
-  }
-  int n=plan.Count(p=>p.action=="create");
-  string report="Criadas: "+n+"   ·   Concluídas: "+(plan.Count-n);
-  ActivityLog.Add(c,"Agenda",report);
+  c.items=changes.items;
+  ActivityLog.Add(c,"Agenda",changes.report);
   try{save(c);}catch{c.items=old;c.activity=activity;throw;}
-  return report+"\n"+string.Join("\n",plan.Select(p=>"✓ "+p.title+(p.date!=""?" · "+p.date+" "+p.time:"")+(p.daily?" · diariamente":"")));
+  return changes.report+changes.lines;
  }
 }
 partial class Fox {

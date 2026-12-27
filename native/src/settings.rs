@@ -76,7 +76,7 @@ fn validate() {
     assert!(provider(&v).is_err());
 }
 
-fn minute(s: &str) -> Option<i32> {
+pub(crate) fn minute(s: &str) -> Option<i32> {
     let b = s.as_bytes();
     if b.len() != 5 || b[2] != b':' || ![b[0], b[1], b[3], b[4]].iter().all(u8::is_ascii_digit) {
         return None;

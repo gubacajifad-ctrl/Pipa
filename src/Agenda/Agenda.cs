@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Globalization;
 using System.Collections.Generic;
@@ -13,23 +13,10 @@ internal static class Agenda {
  internal static string Key(DateTime d){return d.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);}
  internal static string Today{get{return Key(DateTime.Today);}}
  internal static void CheckTime(string value){
-  DateTime parsed;
-  if(value!=""&&!DateTime.TryParseExact(value,"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))
-   throw new ArgumentException("Use um horário de 00:00 a 23:59.");
+  if(!Agent.Call<bool>(13,value))throw new ArgumentException("Use um horário de 00:00 a 23:59.");
  }
- internal static void Validate(Proposal p){
-  DateTime d;
-  p.date=(p.date??"").Trim();p.time=(p.time??"").Trim();
-  if(p.date==""&&(p.daily||p.time!=""))p.date=Today;
-  if(p.date!=""&&!DateTime.TryParseExact(p.date,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out d))throw new ArgumentException("Data inválida.");
-  CheckTime(p.time);
-  p.category=string.IsNullOrWhiteSpace(p.category)?"Pessoal":p.category.Trim();
-  if(p.category.Length>32||p.category.Any(char.IsControl))throw new ArgumentException("Use até 32 caracteres na categoria.");
-  if(string.IsNullOrWhiteSpace(p.title)||p.title.Length>240||p.title.Any(char.IsControl))throw new ArgumentException("Informe um título de até 240 caracteres.");
- }
- internal static Item Make(Proposal p){
-  Validate(p);
-  return new Item{title=p.title.Trim(),date=p.date,time=p.time,category=p.category,daily=p.daily};
+ internal static Item Make(Proposal op){
+  return Agent.Call<Item>(12,new {op,day=Today});
  }
 }
 partial class Fox {

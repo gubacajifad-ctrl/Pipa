@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 fn pattern(s: &str) -> Regex {
     Regex::new(s).expect("static Portuguese grammar")
 }
-static REQUEST: LazyLock<Regex> = LazyLock::new(|| {
+pub(crate) static REQUEST: LazyLock<Regex> = LazyLock::new(|| {
     pattern(
         r"(?i)^(?:oi[, ]+)?(?:pipa[, ]+)?(?:por favor[, ]+)?(?:(?:você )?(?:pode|poderia|consegue) |quero que (?:você )?)?(?:me (?:lembrar|lembre|lembra|avise|avisa)|lembre-me|lembra de|(?:crie|cria|criar|adicione|adicionar|coloque|agende|agendar) (?:um |uma )?(?:tarefa|lembrete))\b[\s,:-]*(?:(?:de|para|pra) )?",
     )

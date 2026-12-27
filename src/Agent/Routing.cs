@@ -49,12 +49,11 @@ partial class Fox {
   return PostModel(json.Serialize(request),model,token,fast);
  }
  async Task<dynamic> ChatModel(string question,List<object> messages){
-  bool plain=!Agent.Intent(question)&&cfg.mode!=1;
-  string model=plain&&QuickQuestion(question)&&cfg.models.Contains(cfg.lightModel)&&cfg.lightModel!=""?cfg.lightModel:cfg.model;
-  var fallback=cfg.reserveModel;
-  try{return await TextRequest(Agent.Request(cfg,question,messages,model),model,CancellationToken.None,plain&&question.Length<=180&&cfg.mode==2);}
+  var route=Agent.SelectModel(cfg,question);
+  var fallback=route.fallback;
+  try{return await TextRequest(Agent.Request(cfg,question,messages,route.model),route.model,CancellationToken.None,route.fast);}
   catch(ModelUnavailable){
-   if(!plain||string.IsNullOrEmpty(fallback)||fallback==model||!cfg.models.Contains(fallback))throw;
+   if(string.IsNullOrEmpty(fallback)||!cfg.models.Contains(fallback))throw;
   }
   Status("Tentando o modelo reserva…");
   return await PostModel(json.Serialize(Agent.Request(cfg,question,messages,fallback)),fallback,CancellationToken.None);

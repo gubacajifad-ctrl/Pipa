@@ -2,6 +2,12 @@
 
 A versão 1.2.0 combina janelas Win32 nativas e controles WPF no Windows x64. O executável Pipa.exe é compilado em Rust. Ele usa pipa_core.dll e hospeda Pipa.UI.dll no mesmo processo. Não publicar como versão inteiramente Rust.
 
+## Componentes migrados nesta etapa
+
+- O instalador e o desinstalador usam Win32 em Rust, com distribuição por usuário. O pacote instalado ainda contém o hospedeiro da interface WPF.
+- O teste de quadros usa o digest da referência WPF. A medição em Rust cobre o desenho dos pixels, sem o custo do Canvas.
+- O núcleo agent.rs monta as instruções, limita as ferramentas oferecidas à IA e seleciona os modelos principal e reserva. tasks.rs valida as propostas e gera a nova lista de tarefas. A interface persiste a lista e restaura o estado anterior em caso de falha.
+
 ## Revisões e recuperação
 
 - 029be28 é a referência em C# da Pipa 1.2.0.
@@ -42,7 +48,7 @@ A interface chama Rust no próprio processo. Não há serviço Rust residente no
 - Medir repetidamente a Fox acordada e o retorno ao sono. Investigar a memória privada do WPF e as chamadas entre runtimes antes de ampliar a interface nativa.
 - Cobrir a conversão de perfis de Config para Profile com testes de ida e volta. Separar o cliente de provedores, a pesquisa e o modelo de conversa das janelas.
 - Migrar tarefas, permissões e integração com Windows em blocos independentes, preservando os fluxos de recusa, erro e cancelamento. Validar captura de voz com áudio real autorizado.
-- Migrar janelas, gestos, acessibilidade e instalador com comparação visual em diferentes escalas. Remover o hospedeiro .NET apenas depois da equivalência.
+- Migrar janelas, gestos e acessibilidade com comparação visual em diferentes escalas. Remover o hospedeiro .NET apenas depois da equivalência.
 
 O analisador Rust Anything identificou oito unidades. A análise automática não reconheceu as janelas XAML e não pode converter diretamente o perfil. O comando obligations . --check ainda registra sete impedimentos. Não marcar cobertura ausente como aprovada.
 ## Ferramentas de desenvolvimento

@@ -1,4 +1,4 @@
-fn quick(input: &str) -> bool {
+pub(crate) fn quick(input: &str) -> bool {
     if input.encode_utf16().count() > 180 {
         return false;
     }
