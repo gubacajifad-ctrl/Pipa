@@ -16,3 +16,4 @@ __pycache__/
 native/target/
 !native/src/bin/
 !native/src/bin/brand.rs
+packaging/target/

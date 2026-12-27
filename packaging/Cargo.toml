@@ -1,0 +1,13 @@
+[package]
+name="pipa_setup"
+version="1.2.0"
+edition="2024"
+
+[dependencies]
+zip = {version="0.6.6",default-features=false,features=["deflate"]}
+windows = {version="0.58",features=["Win32_UI_Shell","Win32_UI_Shell_Common","Win32_System_Com","Win32_System_TaskScheduler","Win32_System_Registry","Win32_System_Threading","Win32_Security_Authorization","Win32_Storage_FileSystem"]}
+windows-sys = {version="0.52",features=["Win32_Foundation","Win32_Graphics_Gdi","Win32_UI_WindowsAndMessaging","Win32_UI_Controls","Win32_UI_Input_KeyboardAndMouse","Win32_System_LibraryLoader","Win32_System_Threading","Win32_Security","Win32_System_Registry"]}
+
+[profile.release]
+strip=true
+opt-level="s"

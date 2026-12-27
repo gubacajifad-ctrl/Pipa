@@ -43,7 +43,25 @@ fn main() -> Result<()> {
         .map(std::path::PathBuf::from)
         .expect("runtime directory");
     let source = HSTRING::from(dir.join("Pipa.UI.dll").as_os_str());
-    let dest = HSTRING::from(dir.join("Pipa.exe").as_os_str());
+    let mut args = std::env::args_os().skip(2);
+    let output = args.next().map(std::path::PathBuf::from);
+    let dest = HSTRING::from(
+        output
+            .clone()
+            .unwrap_or_else(|| dir.join("Pipa.exe"))
+            .as_os_str(),
+    );
+    let mut extra = Vec::new();
+    if output.is_some() {
+        let manifest = std::fs::read(args.next().expect("manifest"))?;
+        extra.push((24, 1, manifest));
+        let data = args.next().expect("payload or file list");
+        if let Some(remove) = args.next() {
+            extra.push((10, 101, std::fs::read(remove)?));
+        } else {
+            extra.push((10, 102, std::fs::read(data)?));
+        }
+    }
     unsafe {
         let lib = LoadLibraryExW(&source, None, LOAD_LIBRARY_AS_DATAFILE)?;
         let info = FindResourceW(lib, id(1), id(16));
@@ -59,7 +77,12 @@ fn main() -> Result<()> {
         let result = stamp(
             update,
             std::slice::from_raw_parts(data.cast(), size as usize),
-        );
+        )
+        .and_then(|_| {
+            extra
+                .iter()
+                .try_for_each(|(kind, index, data)| put(update, *kind, *index, data))
+        });
         EndUpdateResourceW(update, result.is_err())?;
         FreeLibrary(lib)?;
         result

@@ -252,3 +252,26 @@ fn sleep_is_event_driven() {
     a.advance(40, true, false);
     assert_eq!((a.rise, a.delay_ms), (1, 100));
 }
+#[test]
+#[ignore = "medição explícita em tests/frames.ps1"]
+fn frame_benchmark() {
+    let mut out = [0; 704];
+    let mut samples = [std::time::Duration::ZERO; 9];
+    for sample in &mut samples {
+        let start = std::time::Instant::now();
+        let mut key = -1;
+        for tick in 0..120 {
+            for rise in 0..=4 {
+                for state in 0..8 {
+                    for mic in [false, true] {
+                        key = draw(&mut out, tick, rise, mic, state, key);
+                        std::hint::black_box(&out);
+                    }
+                }
+            }
+        }
+        *sample = start.elapsed();
+    }
+    samples.sort_unstable();
+    println!("{:.3} ms / 9600 frames", samples[4].as_secs_f64() * 1000.);
+}

@@ -17,7 +17,7 @@ O código atual substitui o executável do pacote base. O manifesto limita a dis
 
 ## Validação e publicação
 
-1. Atualize a versão em `src/AssemblyInfo.cs`, `packaging/Installer.cs` e `packaging/release.ps1`. Adicione as notas em `docs/releases`.
+1. Atualize a versão em `src/AssemblyInfo.cs`, `packaging/Cargo.toml` e `packaging/release.ps1`. Adicione as notas em `docs/releases`.
 2. Execute `./packaging/release.ps1` para compilar, validar a interface e testar instalação, atualização e remoção. A rotina usa o diretório Pipa.InstallTest, atalhos de teste e uma chave própria de registro. A agenda usa o registro real do perfil. Se já existir uma instalação local fechada, use `-RestoreExisting` para restaurar a integração da agenda ao terminar.
 3. Revise as alterações, envie o commit para main e execute `./packaging/release.ps1 -Publish`. A publicação exige um repositório limpo, cria um rascunho, baixa os arquivos, compara os hashes e repete os testes. Apenas depois torna a versão pública.
 
